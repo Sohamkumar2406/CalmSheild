@@ -176,16 +176,19 @@
           </p>
         </div>
       </div>
-      <div class="flex flex-wrap gap-2 pt-1">
-        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
-          Zero Login Required
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
-          100% Private on Device
-        </span>
-        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
-          Works Offline + Gemini AI
-        </span>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+        <div class="bg-white/90 border border-blue-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+          <span class="w-7 h-7 rounded-lg bg-blue-700 text-white text-sm font-black flex items-center justify-center shrink-0">1</span>
+          <span class="text-sm font-bold text-slate-900">Put Call on Mic, Paste, or Upload</span>
+        </div>
+        <div class="bg-white/90 border border-blue-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+          <span class="w-7 h-7 rounded-lg bg-indigo-700 text-white text-sm font-black flex items-center justify-center shrink-0">2</span>
+          <span class="text-sm font-bold text-slate-900">AI Detects Hook &amp; Red Flags</span>
+        </div>
+        <div class="bg-white/90 border border-blue-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xs">
+          <span class="w-7 h-7 rounded-lg bg-emerald-700 text-white text-sm font-black flex items-center justify-center shrink-0">3</span>
+          <span class="text-sm font-bold text-slate-900">Hang Up, Auto-Reply &amp; Alert 1930</span>
+        </div>
       </div>
     </section>
 
@@ -319,7 +322,7 @@
     </section>
 
     <!-- Main Input Card: Mic + Textarea -->
-    <section aria-labelledby="inputHeading" class="bg-white border-2 border-slate-300 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+    <section aria-labelledby="inputHeading" class="bg-white border-2 border-slate-300 rounded-3xl p-5 sm:p-7 shadow-xl shadow-slate-200/70 ring-1 ring-slate-900/5 space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="inputHeading" class="text-xl sm:text-2xl font-extrabold text-slate-900">
           Listen to a Call or Paste a Message
@@ -554,6 +557,15 @@
 
         <!-- Short Calm Explanation -->
         <p id="calmSummaryText" class="text-lg sm:text-xl font-semibold text-slate-900 leading-relaxed"></p>
+
+        <!-- AI Hook Stage & Caller Intent Card -->
+        <div id="aiIntentBox" class="hidden bg-slate-900 text-white rounded-2xl p-4 sm:p-5 space-y-2 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="aiHookStageBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-wider bg-indigo-500/30 text-indigo-100 border border-indigo-400/50"></span>
+            <span id="confidenceBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40"></span>
+          </div>
+          <p id="callerIntentText" class="text-base sm:text-lg font-bold text-slate-100 leading-snug"></p>
+        </div>
 
         <!-- Live Red-Flag Highlighter: "Why This Is a Scam" Box -->
         <div id="whyScamBox" class="bg-rose-50/70 border-2 border-rose-300 rounded-2xl p-5">
