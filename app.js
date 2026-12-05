@@ -231,15 +231,15 @@
   // ---------------------------------------------------------------------------
   // 3. DOM Elements
   // ---------------------------------------------------------------------------
+  const brandLogoTrigger = document.getElementById("brandLogoTrigger");
   const seniorModeToggle = document.getElementById("seniorModeToggle");
   const seniorModeLabel = document.getElementById("seniorModeLabel");
 
-  const apiSettingsToggle = document.getElementById("apiSettingsToggle");
   const apiSettingsPanel = document.getElementById("apiSettingsPanel");
-  const apiKeyStatusDot = document.getElementById("apiKeyStatusDot");
   const geminiApiKeyInput = document.getElementById("geminiApiKeyInput");
   const saveApiKeyBtn = document.getElementById("saveApiKeyBtn");
   const clearApiKeyBtn = document.getElementById("clearApiKeyBtn");
+  const closeApiSettingsBtn = document.getElementById("closeApiSettingsBtn");
   const apiSettingsFeedback = document.getElementById("apiSettingsFeedback");
 
   const demoButtons = document.querySelectorAll(".demo-btn");
@@ -355,7 +355,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 6. API Key Settings (localStorage)
+  // 6. Owner-Only API Key Settings (localStorage, hidden from normal users)
   // ---------------------------------------------------------------------------
   function getStoredApiKey() {
     try {
@@ -369,24 +369,63 @@
     const key = getStoredApiKey();
     if (key) {
       geminiApiKeyInput.value = key;
-      apiKeyStatusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
-      apiKeyStatusDot.title = "Gemini API key saved";
       apiSettingsFeedback.textContent =
-        feedbackMessage || "Gemini 2.5 Flash key saved locally in your browser. Offline shield remains active as backup.";
+        feedbackMessage || "Gemini 2.5 Flash key saved locally in your browser. Normal users cannot see this panel.";
     } else {
       geminiApiKeyInput.value = "";
-      apiKeyStatusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
-      apiKeyStatusDot.title = "Using built-in Offline Shield";
       apiSettingsFeedback.textContent =
-        feedbackMessage || "No API key saved. CalmShield will use its built-in instant Indian Scam Shield.";
+        feedbackMessage || "Saved only in your browser's localStorage. Normal users never see this panel.";
     }
   }
 
-  apiSettingsToggle.addEventListener("click", () => {
-    const isHidden = apiSettingsPanel.classList.contains("hidden");
-    apiSettingsPanel.classList.toggle("hidden", !isHidden);
-    apiSettingsToggle.setAttribute("aria-expanded", String(isHidden));
-  });
+  function toggleApiSettingsPanel(forceOpen) {
+    const currentlyHidden = apiSettingsPanel.classList.contains("hidden");
+    const shouldOpen = forceOpen !== undefined ? forceOpen : currentlyHidden;
+    apiSettingsPanel.classList.toggle("hidden", !shouldOpen);
+  }
+
+  function initOwnerSettingsAccess() {
+    try {
+      const params = new URLSearchParams(window.location ? window.location.search : "");
+      if (params.get("admin") === "1" || params.get("settings") === "1") {
+        toggleApiSettingsPanel(true);
+      }
+    } catch (_err) {
+      // ignore URL parsing issues
+    }
+  }
+
+  // Secret keyboard shortcut: Ctrl+Shift+K or Cmd+Shift+K
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === "k") {
+        event.preventDefault();
+        toggleApiSettingsPanel();
+      }
+    });
+  }
+
+  // Secret mobile/desktop gesture: 5 taps on CalmShield logo within 2.5 seconds
+  let logoTapCount = 0;
+  let logoTapTimer = null;
+  if (brandLogoTrigger) {
+    brandLogoTrigger.addEventListener("click", () => {
+      logoTapCount += 1;
+      if (logoTapTimer) clearTimeout(logoTapTimer);
+      logoTapTimer = setTimeout(() => {
+        logoTapCount = 0;
+      }, 2500);
+      if (logoTapCount >= 5) {
+        logoTapCount = 0;
+        clearTimeout(logoTapTimer);
+        toggleApiSettingsPanel();
+      }
+    });
+  }
+
+  if (closeApiSettingsBtn) {
+    closeApiSettingsBtn.addEventListener("click", () => toggleApiSettingsPanel(false));
+  }
 
   saveApiKeyBtn.addEventListener("click", () => {
     const val = geminiApiKeyInput.value.trim();
@@ -1071,8 +1110,8 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
 
     const fileName = imageObj && imageObj.fileName ? imageObj.fileName : "Uploaded image";
     const reminderPrefix = geminiFailed
-      ? "Live AI image scanning could not reach Gemini right now, so offline safety rules are shown."
-      : "No Gemini API key is saved yet. Add your Gemini API key in API Settings (top right) for live AI screenshot scanning.";
+      ? "Automatic screenshot reading could not complete right now, so offline safety rules are shown."
+      : "Screenshot attached. For extra safety, never trust police warrants, CBI notices, or bank freeze alerts sent as images on WhatsApp.";
 
     const combinedFlags = textResult ? textResult.matchedRedFlags : [];
     const combinedTactics =
@@ -1086,14 +1125,14 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       scamType: "Screenshot / Notice Verification Needed",
       tactics: combinedTactics,
       matchedRedFlags: combinedFlags,
-      calmSummary: `${reminderPrefix} Treat any police warrant, CBI/ED/Court letter, or bank KYC screenshot received on WhatsApp/SMS with extreme caution (${fileName}).`,
+      calmSummary: `${reminderPrefix} Treat any arrest warrant, CBI/ED/Court letter, or bank KYC screenshot received on WhatsApp/SMS with extreme caution (${fileName}).`,
       hangUpScript:
         "\"I never act on warrants or notices sent over WhatsApp. I will verify this directly at my nearest police station or official bank branch.\"",
       realityCheck:
-        "Official Indian Police, CBI, ED, and Courts NEVER send arrest warrants, FIRs, or 'Digital Arrest' notices on WhatsApp, and never ask you to transfer money online. Add your Gemini API key in API Settings (top right) to scan screenshots automatically.",
+        "Official Indian Police, CBI, ED, and Courts NEVER send arrest warrants, FIRs, or 'Digital Arrest' notices on WhatsApp, and never ask you to transfer money online.",
       whatToDo: [
         "DO NOT PAY MONEY, scan any QR code, or call phone numbers printed inside the screenshot.",
-        "OPEN API SETTINGS (TOP RIGHT) and paste a Gemini API key if you want instant AI reading of the uploaded image, or show the screenshot to a trusted family member.",
+        "SHOW THE SCREENSHOT TO A TRUSTED FAMILY MEMBER or paste any text from the message into the box above for instant checking.",
         "VERIFY DIRECTLY at your nearest police station or bank branch, or dial 1930 if someone is threatening you.",
       ],
     };
@@ -1174,7 +1213,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
         localResult,
         displayTranscript,
         imageSnapshot
-          ? "Offline Verification Guide (Add Gemini key in API Settings for AI image scan)"
+          ? "Instant Offline Verification Guide"
           : "Instant Offline Shield (Local Analyzer)",
         localResult.riskLevel === "HIGH RISK SCAM",
         imageSnapshot
@@ -1721,8 +1760,9 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
   clearInputBtn.addEventListener("click", () => resetAllForNewCheck(false));
   newCheckResultBtn.addEventListener("click", () => resetAllForNewCheck(true));
 
-  // Initialize settings, Senior Mode & Recent Checks History on load
+  // Initialize settings, Senior Mode, Owner access & Recent Checks History on load
   initSeniorMode();
   updateApiStatusUI();
+  initOwnerSettingsAccess();
   renderHistory();
 })();
