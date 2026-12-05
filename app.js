@@ -1,0 +1,1728 @@
+/**
+ * CalmShield — Anti-Panic Indian Scam & Digital Arrest Detector
+ * Runs 100% client-side with optional Gemini 2.5 Flash enhancement
+ * and a comprehensive offline rule-based fallback engine.
+ */
+
+(function () {
+  "use strict";
+
+  const STORAGE_KEY_API = "calmshield_gemini_api_key";
+  const STORAGE_KEY_SENIOR_MODE = "calmshield_senior_mode";
+  const STORAGE_KEY_HISTORY = "calmshield_history";
+  const MAX_HISTORY_ITEMS = 5;
+  const GEMINI_ENDPOINT =
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+  const HIGH_RISK_VOICE_ALERT =
+    "Stop. This is a scam. Indian police never conduct digital arrests over video calls. Hang up immediately and do not transfer any money.";
+
+  // ---------------------------------------------------------------------------
+  // 1. One-Click Demo Scenarios
+  // ---------------------------------------------------------------------------
+  const DEMO_SCENARIOS = {
+    digital_arrest:
+      "This is Inspector Rajesh Sharma calling from Mumbai Police Cyber Crime Branch. Your Aadhaar card was used to open a bank account involved in a Rs. 4 crore money laundering case with Jet Airways. A non-bailable CBI arrest warrant has been issued against you. You are now under Digital Arrest. Stay on this WhatsApp video call, lock your door, and do not tell anyone in your family. To clear your name, you must transfer Rs. 2,50,000 immediately to an RBI safe account for verification.",
+    fedex_drugs:
+      "Hello, calling from FedEx Courier Mumbai. A parcel booked in your name and Aadhaar number going to Taiwan has been seized by Customs because it contains 500 grams of MDMA drugs and 5 fake passports. I am transferring your call to Mumbai Narcotics Control Bureau (NCB) right now. Do not disconnect the call or inform anyone, otherwise police will arrest you within 2 hours.",
+    bank_kyc:
+      "URGENT ALERT: Your SBI Bank account will be blocked and frozen today at 5:00 PM because your KYC is expired. Click this link immediately to update your PAN and Aadhaar KYC or download the SBI-KYC-Update.apk file and share the 6-digit OTP sent to your phone to avoid permanent account suspension.",
+  };
+
+  // ---------------------------------------------------------------------------
+  // 2. Weighted Indian Scam Signal Rules (Critical Offline Fallback Engine)
+  // ---------------------------------------------------------------------------
+  const SCAM_RULES = [
+    {
+      id: "digital_arrest_explicit",
+      category: "digital_arrest",
+      tactic: "Fake Digital Arrest",
+      weight: 48,
+      patterns: [
+        /\bdigital\s*arrest\b/i,
+        /\bvirtual\s*arrest\b/i,
+        /\bhouse\s*arrest\b/i,
+        /\bonline\s*interrogation\b/i,
+      ],
+    },
+    {
+      id: "fake_authority",
+      category: "digital_arrest",
+      tactic: "Fake Authority",
+      weight: 28,
+      patterns: [
+        /\bmumbai\s*police\b/i,
+        /\bdelhi\s*police\b/i,
+        /\bcyber\s*(?:cell|crime|police|branch)\b/i,
+        /\bcrime\s*branch\b/i,
+        /\bcbi\b/i,
+        /\bcentral\s*bureau\b/i,
+        /\bncb\b/i,
+        /\bnarcotics(?:\s*control\s*bureau)?\b/i,
+        /\benforcement\s*directorate\b/i,
+        /\bed\s*(?:officer|notice|summon)\b/i,
+        /\btrai\b/i,
+        /\bcustoms(?:\s*(?:officer|department|authority))?\b/i,
+        /\bsupreme\s*court\b/i,
+        /\bhigh\s*court\b/i,
+        /\barrest\s*warrant\b/i,
+        /\bnon[-\s]?bailable\b/i,
+        /\bfir\s*(?:registered|filed|copy)\b/i,
+        /\bmoney\s*laundering\b/i,
+        /\bhawala\b/i,
+        /\bpolice\s*clearance\b/i,
+      ],
+    },
+    {
+      id: "isolation_tactic",
+      category: "digital_arrest",
+      tactic: "Isolation Tactic",
+      weight: 34,
+      patterns: [
+        /\bstay\s*on\s*(?:this\s*)?(?:whatsapp\s*)?(?:video\s*)?call\b/i,
+        /\bdo\s*not\s*(?:disconnect|cut|hang\s*up)\b/i,
+        /\bdon'?t\s*(?:disconnect|cut|hang\s*up)\b/i,
+        /\bkeep\s*(?:your\s*)?(?:camera|video)\s*on\b/i,
+        /\bdo\s*not\s*tell\s*(?:anyone|family|anybody)(?:\s*in\s*your\s*family)?\b/i,
+        /\bdon'?t\s*tell\s*(?:anyone|family|anybody)\b/i,
+        /\bdo\s*not\s*inform(?:\s*anyone)?\b/i,
+        /\bkeep\s*(?:it|this)\s*(?:secret|confidential)\b/i,
+        /\block\s*(?:your|the)\s*door\b/i,
+        /\bstay\s*alone\b/i,
+        /\bskype\b/i,
+        /\bwhatsapp\s*video(?:\s*call)?\b/i,
+      ],
+    },
+    {
+      id: "rbi_safe_account",
+      category: "digital_arrest",
+      tactic: "Financial Trap",
+      weight: 44,
+      patterns: [
+        /\brbi\s*safe\s*account\b/i,
+        /\bsafe\s*account\b/i,
+        /\bverification\s*account\b/i,
+        /\bgovernment\s*treasury\s*account\b/i,
+        /\bclear\s*your\s*name\b/i,
+        /\bsecurity\s*deposit\b/i,
+        /\bbail\s*amount\b/i,
+      ],
+    },
+    {
+      id: "parcel_drugs_bait",
+      category: "fedex_drugs",
+      tactic: "Parcel / Drugs Bait",
+      weight: 34,
+      patterns: [
+        /\bfedex(?:\s*courier)?\b/i,
+        /\bdhl\b/i,
+        /\bblue\s*dart\b/i,
+        /\bparcel\b/i,
+        /\bcourier\b/i,
+        /\bmdma\s*drugs\b/i,
+        /\bmdma\b/i,
+        /\bdrugs\b/i,
+        /\bcocaine\b/i,
+        /\bheroin\b/i,
+        /\btaiwan\b/i,
+        /\bfake\s*passports?\b/i,
+        /\bseized\s*(?:by|at)\s*customs\b/i,
+        /\billegal\s*(?:items|package|parcel)\b/i,
+      ],
+    },
+    {
+      id: "kyc_freeze_panic",
+      category: "bank_kyc",
+      tactic: "Fake KYC Panic",
+      weight: 34,
+      patterns: [
+        /\bkyc\s*(?:is\s*)?(?:blocked|expired|suspended|pending|update|invalid)\b/i,
+        /\bupdate\s*(?:your\s*)?(?:pan(?:\s*and\s*aadhaar)?\s*kyc|pan|aadhaar|aadhar|kyc)\b/i,
+        /\bre[-\s]?kyc\b/i,
+        /\baccount\s*(?:will\s*be\s*)?(?:blocked(?:\s*and\s*frozen)?|frozen|freeze|suspended|closed|deactivated)\b/i,
+        /\baccount\s*freeze\b/i,
+        /\bsim\s*(?:will\s*be\s*)?(?:blocked|disconnected|deactivated)\b/i,
+        /\belectricity\s*(?:will\s*be\s*)?(?:disconnected|cut)\b/i,
+        /\bdebit\s*card\s*blocked\b/i,
+      ],
+    },
+    {
+      id: "otp_and_phishing",
+      category: "bank_kyc",
+      tactic: "Data / OTP Harvesting",
+      weight: 30,
+      patterns: [
+        /\bshare\s*(?:the\s*|your\s*)?(?:6-digit\s*)?otp\b/i,
+        /\btell\s*(?:me\s*)?(?:the\s*)?otp\b/i,
+        /\botp\b/i,
+        /\bcvv\b/i,
+        /\batm\s*pin\b/i,
+        /\bupi\s*pin\b/i,
+        /\banydesk\b/i,
+        /\bteamviewer\b/i,
+        /\bquicksupport\b/i,
+        /\brustdesk\b/i,
+        /\bscreen\s*share\b/i,
+        /\bshare\s*(?:your\s*)?screen\b/i,
+        /[\w.-]+\.apk\b/i,
+        /\bclick\s*(?:this|the)\s*link\b/i,
+      ],
+    },
+    {
+      id: "money_demand",
+      category: "financial",
+      tactic: "Money Demand",
+      weight: 22,
+      patterns: [
+        /\btransfer\s*(?:rs\.?\s*[\d,]+\s*)?(?:the\s*)?money\b/i,
+        /\btransfer\s*rs\.?\s*[\d,]+\b/i,
+        /\bsend\s*money\b/i,
+        /\bpay\s*(?:the\s*)?fine\b/i,
+        /\bpay\s*immediately\b/i,
+        /\bmake\s*(?:a\s*)?payment\b/i,
+        /\bupi\s*transfer\b/i,
+        /\brtgs\b/i,
+        /\bneft\b/i,
+      ],
+    },
+    {
+      id: "artificial_urgency",
+      category: "general",
+      tactic: "Artificial Urgency",
+      weight: 14,
+      patterns: [
+        /\bwithin\s*\d+\s*(?:hour|hours|hr|hrs|minute|minutes|min)\b/i,
+        /\bimmediately\b/i,
+        /\bright\s*now\b/i,
+        /\burgent(?:\s*alert)?\b/i,
+        /\blast\s*warning\b/i,
+        /\bfinal\s*notice\b/i,
+        /\btoday\s*at\b/i,
+      ],
+    },
+    {
+      id: "fear_intimidation",
+      category: "general",
+      tactic: "Fear & Intimidation",
+      weight: 18,
+      patterns: [
+        /\barrest(?:\s*you)?\b/i,
+        /\barrested\b/i,
+        /\bgo\s*to\s*jail\b/i,
+        /\blegal\s*action\b/i,
+        /\bpolice\s*will\s*(?:come|arrive|arrest)\b/i,
+        /\bpermanent\s*(?:account\s*)?suspension\b/i,
+      ],
+    },
+    {
+      id: "identity_bait",
+      category: "general",
+      tactic: "Identity Document Bait",
+      weight: 12,
+      patterns: [
+        /\baadhaar(?:\s*(?:card|number))?\b/i,
+        /\baadhar(?:\s*(?:card|number))?\b/i,
+        /\bpan\s*card\b/i,
+        /\bpassport\b/i,
+      ],
+    },
+  ];
+
+  // ---------------------------------------------------------------------------
+  // 3. DOM Elements
+  // ---------------------------------------------------------------------------
+  const seniorModeToggle = document.getElementById("seniorModeToggle");
+  const seniorModeLabel = document.getElementById("seniorModeLabel");
+
+  const apiSettingsToggle = document.getElementById("apiSettingsToggle");
+  const apiSettingsPanel = document.getElementById("apiSettingsPanel");
+  const apiKeyStatusDot = document.getElementById("apiKeyStatusDot");
+  const geminiApiKeyInput = document.getElementById("geminiApiKeyInput");
+  const saveApiKeyBtn = document.getElementById("saveApiKeyBtn");
+  const clearApiKeyBtn = document.getElementById("clearApiKeyBtn");
+  const apiSettingsFeedback = document.getElementById("apiSettingsFeedback");
+
+  const demoButtons = document.querySelectorAll(".demo-btn");
+  const speechLangSelect = document.getElementById("speechLangSelect");
+  const micToggleBtn = document.getElementById("micToggleBtn");
+  const micLiveIndicator = document.getElementById("micLiveIndicator");
+  const micBtnLabel = document.getElementById("micBtnLabel");
+  const micStatusBox = document.getElementById("micStatusBox");
+
+  const scamInputText = document.getElementById("scamInputText");
+  const imageUploadInput = document.getElementById("imageUploadInput");
+  const imagePreviewBox = document.getElementById("imagePreviewBox");
+  const imagePreviewThumb = document.getElementById("imagePreviewThumb");
+  const imageFileName = document.getElementById("imageFileName");
+  const removeImageBtn = document.getElementById("removeImageBtn");
+  const clearInputBtn = document.getElementById("clearInputBtn");
+  const newCheckResultBtn = document.getElementById("newCheckResultBtn");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  const analyzeBtnText = document.getElementById("analyzeBtnText");
+  const inputErrorMsg = document.getElementById("inputErrorMsg");
+
+  const resultSection = document.getElementById("resultSection");
+  const riskBanner = document.getElementById("riskBanner");
+  const scamCategoryLabel = document.getElementById("scamCategoryLabel");
+  const riskVerdictTitle = document.getElementById("riskVerdictTitle");
+  const riskScoreValue = document.getElementById("riskScoreValue");
+  const riskMeterBar = document.getElementById("riskMeterBar");
+  const engineBadge = document.getElementById("engineBadge");
+  const voiceAlertBtn = document.getElementById("voiceAlertBtn");
+  const voiceAlertBtnLabel = document.getElementById("voiceAlertBtnLabel");
+  const speakResultBtn = document.getElementById("speakResultBtn");
+  const speakResultLabel = document.getElementById("speakResultLabel");
+
+  const calmSummaryText = document.getElementById("calmSummaryText");
+  const whyScamBox = document.getElementById("whyScamBox");
+  const whyScamHeading = document.getElementById("whyScamHeading");
+  const redFlagCountBadge = document.getElementById("redFlagCountBadge");
+  const highlightedTranscriptBox = document.getElementById("highlightedTranscriptBox");
+
+  const tacticsBadgesContainer = document.getElementById("tacticsBadgesContainer");
+  const matchedPhrasesContainer = document.getElementById("matchedPhrasesContainer");
+  const hangUpScriptBox = document.getElementById("hangUpScriptBox");
+  const hangUpScriptText = document.getElementById("hangUpScriptText");
+  const realityCheckText = document.getElementById("realityCheckText");
+  const actionChecklist = document.getElementById("actionChecklist");
+  const whatsappAlertBtn = document.getElementById("whatsappAlertBtn");
+  const copyReportBtn = document.getElementById("copyReportBtn");
+
+  const historyToggleBtn = document.getElementById("historyToggleBtn");
+  const historyCountBadge = document.getElementById("historyCountBadge");
+  const historyChevron = document.getElementById("historyChevron");
+  const historyPanel = document.getElementById("historyPanel");
+  const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+  const historyList = document.getElementById("historyList");
+  const toastNotification = document.getElementById("toastNotification");
+
+  // ---------------------------------------------------------------------------
+  // 4. State
+  // ---------------------------------------------------------------------------
+  let recognition = null;
+  let isListening = false;
+  let committedTranscript = "";
+  let liveHighRiskAlerted = false;
+
+  let uploadedImage = null; // { base64Data, mimeType, dataUrl, fileName }
+  let lastRenderedEvidence = null;
+  let toastTimer = null;
+
+  let currentVoiceAlertText = HIGH_RISK_VOICE_ALERT;
+  let currentStepsSpokenText = "";
+  let activeSpeechMode = null; // "alert" | "steps" | null
+  let activeAnalysisId = 0;
+
+  // ---------------------------------------------------------------------------
+  // 5. Senior Mode (Extra Large Text) Toggle
+  // ---------------------------------------------------------------------------
+  function applySeniorMode(enabled) {
+    const root = document.documentElement;
+    if (root && root.classList) {
+      root.classList.toggle("senior-mode", enabled);
+    }
+    seniorModeToggle.setAttribute("aria-pressed", String(enabled));
+
+    if (enabled) {
+      seniorModeToggle.classList.remove("bg-slate-800", "hover:bg-slate-700", "border-slate-500", "text-white");
+      seniorModeToggle.classList.add("bg-amber-400", "hover:bg-amber-300", "border-amber-200", "text-slate-950");
+      seniorModeLabel.textContent = "Senior Mode: ON";
+    } else {
+      seniorModeToggle.classList.remove("bg-amber-400", "hover:bg-amber-300", "border-amber-200", "text-slate-950");
+      seniorModeToggle.classList.add("bg-slate-800", "hover:bg-slate-700", "border-slate-500", "text-white");
+      seniorModeLabel.textContent = "Senior Mode (Extra Large Text)";
+    }
+  }
+
+  seniorModeToggle.addEventListener("click", () => {
+    const isCurrentlyOn = seniorModeToggle.getAttribute("aria-pressed") === "true";
+    const nextState = !isCurrentlyOn;
+    applySeniorMode(nextState);
+    try {
+      localStorage.setItem(STORAGE_KEY_SENIOR_MODE, nextState ? "1" : "0");
+    } catch (_err) {
+      // ignore storage restrictions
+    }
+  });
+
+  function initSeniorMode() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_SENIOR_MODE);
+      applySeniorMode(saved === "1");
+    } catch (_err) {
+      applySeniorMode(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. API Key Settings (localStorage)
+  // ---------------------------------------------------------------------------
+  function getStoredApiKey() {
+    try {
+      return (localStorage.getItem(STORAGE_KEY_API) || "").trim();
+    } catch (_err) {
+      return "";
+    }
+  }
+
+  function updateApiStatusUI(feedbackMessage) {
+    const key = getStoredApiKey();
+    if (key) {
+      geminiApiKeyInput.value = key;
+      apiKeyStatusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+      apiKeyStatusDot.title = "Gemini API key saved";
+      apiSettingsFeedback.textContent =
+        feedbackMessage || "Gemini 2.5 Flash key saved locally in your browser. Offline shield remains active as backup.";
+    } else {
+      geminiApiKeyInput.value = "";
+      apiKeyStatusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
+      apiKeyStatusDot.title = "Using built-in Offline Shield";
+      apiSettingsFeedback.textContent =
+        feedbackMessage || "No API key saved. CalmShield will use its built-in instant Indian Scam Shield.";
+    }
+  }
+
+  apiSettingsToggle.addEventListener("click", () => {
+    const isHidden = apiSettingsPanel.classList.contains("hidden");
+    apiSettingsPanel.classList.toggle("hidden", !isHidden);
+    apiSettingsToggle.setAttribute("aria-expanded", String(isHidden));
+  });
+
+  saveApiKeyBtn.addEventListener("click", () => {
+    const val = geminiApiKeyInput.value.trim();
+    try {
+      if (val) {
+        localStorage.setItem(STORAGE_KEY_API, val);
+        updateApiStatusUI("API key saved in localStorage! Ready to use Gemini 2.5 Flash.");
+      } else {
+        localStorage.removeItem(STORAGE_KEY_API);
+        updateApiStatusUI("Empty key cleared. Using built-in Indian Scam Shield.");
+      }
+    } catch (_err) {
+      updateApiStatusUI("Could not access localStorage in this browser. Offline shield still works.");
+    }
+  });
+
+  clearApiKeyBtn.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_API);
+    } catch (_err) {
+      // ignore storage restrictions
+    }
+    updateApiStatusUI("API key removed. Using built-in Indian Scam Shield.");
+  });
+
+  // ---------------------------------------------------------------------------
+  // 7. Web Speech API (Live Call Transcription & Pulsing Indicator)
+  // ---------------------------------------------------------------------------
+  const SpeechRecognitionAPI =
+    window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  function showMicStatus(message, tone, showRecDot) {
+    micStatusBox.innerHTML = "";
+    micStatusBox.classList.remove(
+      "hidden",
+      "bg-blue-50",
+      "border-blue-300",
+      "text-blue-900",
+      "bg-red-50",
+      "border-red-400",
+      "text-red-900",
+      "bg-amber-50",
+      "border-amber-300",
+      "text-amber-900"
+    );
+
+    if (tone === "error") {
+      micStatusBox.classList.add("bg-red-50", "border-red-400", "text-red-900");
+    } else if (tone === "warn") {
+      micStatusBox.classList.add("bg-amber-50", "border-amber-300", "text-amber-900");
+    } else {
+      micStatusBox.classList.add("bg-blue-50", "border-blue-300", "text-blue-900");
+    }
+
+    if (showRecDot) {
+      const dotWrap = document.createElement("span");
+      dotWrap.className = "relative flex h-3.5 w-3.5 shrink-0";
+      dotWrap.innerHTML =
+        '<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-85"></span>' +
+        '<span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-600"></span>';
+      micStatusBox.appendChild(dotWrap);
+    }
+
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = message;
+    micStatusBox.appendChild(msgSpan);
+  }
+
+  function setMicListeningUI(listening) {
+    isListening = listening;
+    micToggleBtn.setAttribute("aria-pressed", String(listening));
+
+    if (listening) {
+      micToggleBtn.classList.remove("bg-blue-700", "hover:bg-blue-800");
+      micToggleBtn.classList.add("bg-red-700", "hover:bg-red-800", "mic-pulse");
+      micLiveIndicator.classList.remove("hidden");
+      micBtnLabel.textContent = "REC — Listening... Tap to Stop & Check";
+      showMicStatus(
+        "REC: Microphone is LIVE. Put the phone on speaker near your device. Words appear below automatically.",
+        "error",
+        true
+      );
+    } else {
+      micToggleBtn.classList.remove("bg-red-700", "hover:bg-red-800", "mic-pulse");
+      micToggleBtn.classList.add("bg-blue-700", "hover:bg-blue-800");
+      micLiveIndicator.classList.add("hidden");
+      micBtnLabel.textContent = "Start Listening (Mic)";
+    }
+  }
+
+  function startMicListening() {
+    if (!SpeechRecognitionAPI) {
+      showMicStatus(
+        "Live microphone listening is not supported in this browser. Please use Google Chrome, Edge, or Safari — or paste the message below.",
+        "warn",
+        false
+      );
+      return;
+    }
+
+    hideInputError();
+    stopSpeaking();
+    liveHighRiskAlerted = false;
+    committedTranscript = scamInputText.value.trim();
+
+    recognition = new SpeechRecognitionAPI();
+    recognition.lang = speechLangSelect.value || "en-IN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      setMicListeningUI(true);
+    };
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      let newlyFinalized = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcriptPiece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          newlyFinalized += transcriptPiece + " ";
+        } else {
+          interim += transcriptPiece;
+        }
+      }
+
+      if (newlyFinalized) {
+        committedTranscript = [committedTranscript, newlyFinalized.trim()]
+          .filter(Boolean)
+          .join(" ");
+      }
+
+      const combined = [committedTranscript, interim.trim()]
+        .filter(Boolean)
+        .join(" ");
+      scamInputText.value = combined;
+
+      // Real-time local red-flag check whenever a sentence finishes
+      if (newlyFinalized.trim().length > 0 && committedTranscript.length >= 15) {
+        const liveResult = analyzeLocally(committedTranscript);
+        if (liveResult.riskScore >= 25) {
+          const shouldSpeakLiveAlert =
+            liveResult.riskLevel === "HIGH RISK SCAM" && !liveHighRiskAlerted;
+          if (shouldSpeakLiveAlert) {
+            liveHighRiskAlerted = true;
+          }
+          renderAnalysisResult(
+            liveResult,
+            committedTranscript,
+            "Instant Live Shield (Listening...)",
+            shouldSpeakLiveAlert
+          );
+        }
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        showMicStatus(
+          "Microphone access was blocked. Please allow microphone permission in your browser bar, or paste the text below.",
+          "error",
+          false
+        );
+        stopMicListening(false);
+      } else if (event.error === "no-speech") {
+        showMicStatus(
+          "REC: Listening... Keep the phone on speaker near the microphone, or tap Stop when done.",
+          "warn",
+          true
+        );
+      } else if (event.error !== "aborted") {
+        showMicStatus(
+          `Microphone paused (${event.error}). You can tap Start Listening again or paste text below.`,
+          "warn",
+          false
+        );
+        stopMicListening(false);
+      }
+    };
+
+    recognition.onend = () => {
+      if (isListening) {
+        try {
+          recognition.start();
+        } catch (_err) {
+          setMicListeningUI(false);
+        }
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch (_err) {
+      showMicStatus(
+        "Could not start microphone. Please try again or paste the text below.",
+        "error",
+        false
+      );
+      setMicListeningUI(false);
+    }
+  }
+
+  function stopMicListening(shouldAnalyze) {
+    const wasListening = isListening;
+    isListening = false;
+    setMicListeningUI(false);
+
+    if (recognition) {
+      try {
+        recognition.onend = null;
+        recognition.stop();
+      } catch (_err) {
+        // ignore stop errors
+      }
+      recognition = null;
+    }
+
+    if (wasListening) {
+      showMicStatus("Microphone stopped.", "info", false);
+      if (shouldAnalyze && scamInputText.value.trim()) {
+        runFullAnalysis(scamInputText.value.trim());
+      }
+    }
+  }
+
+  micToggleBtn.addEventListener("click", () => {
+    if (isListening) {
+      stopMicListening(true);
+    } else {
+      startMicListening();
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. Rule-Based & Weighted Keyword Analyzer (Critical Offline Fallback)
+  // ---------------------------------------------------------------------------
+  function analyzeLocally(rawText) {
+    const text = rawText.trim();
+    const matchedRules = [];
+    const matchedPhrases = new Set();
+    const categoryScores = {
+      digital_arrest: 0,
+      fedex_drugs: 0,
+      bank_kyc: 0,
+    };
+
+    let rawScore = 0;
+
+    for (const rule of SCAM_RULES) {
+      let ruleMatched = false;
+      for (const regex of rule.patterns) {
+        const match = text.match(regex);
+        if (match) {
+          ruleMatched = true;
+          matchedPhrases.add(match[0].trim());
+        }
+      }
+      if (ruleMatched) {
+        matchedRules.push(rule);
+        rawScore += rule.weight;
+        if (categoryScores[rule.category] !== undefined) {
+          categoryScores[rule.category] += rule.weight;
+        }
+      }
+    }
+
+    const matchedIds = new Set(matchedRules.map((r) => r.id));
+
+    // Combination amplifiers for multi-stage Indian scam hooks
+    if (matchedIds.has("fake_authority") && matchedIds.has("isolation_tactic")) {
+      rawScore += 20;
+    }
+    if (
+      matchedIds.has("parcel_drugs_bait") &&
+      (matchedIds.has("fake_authority") || matchedIds.has("identity_bait"))
+    ) {
+      rawScore += 15;
+    }
+    if (
+      matchedIds.has("kyc_freeze_panic") &&
+      (matchedIds.has("artificial_urgency") || matchedIds.has("otp_and_phishing"))
+    ) {
+      rawScore += 15;
+    }
+    if (matchedIds.has("rbi_safe_account") && matchedIds.has("fake_authority")) {
+      rawScore += 15;
+    }
+
+    const riskScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+
+    // Determine dominant scam type
+    let dominantCategory = "general";
+    let topCategoryScore = 0;
+    for (const [cat, score] of Object.entries(categoryScores)) {
+      if (score > topCategoryScore) {
+        topCategoryScore = score;
+        dominantCategory = cat;
+      }
+    }
+    if (
+      matchedIds.has("parcel_drugs_bait") &&
+      !matchedIds.has("digital_arrest_explicit") &&
+      !matchedIds.has("rbi_safe_account")
+    ) {
+      dominantCategory = "fedex_drugs";
+    }
+
+    let riskLevel = "SAFE";
+    if (riskScore >= 60) {
+      riskLevel = "HIGH RISK SCAM";
+    } else if (riskScore >= 25) {
+      riskLevel = "SUSPICIOUS";
+    }
+
+    const tactics = Array.from(new Set(matchedRules.map((r) => r.tactic)));
+
+    let scamType = "No Scam Signals Found";
+    let realityCheck =
+      "No known scam patterns were detected in this message. Still, never share OTPs, PINs, or transfer money to strangers without checking directly.";
+    let calmSummary =
+      "This text looks normal and does not show the warning signs of an Indian phone or message scam.";
+    let hangUpScript = "";
+    let whatToDo = [
+      "Verify the sender if you do not recognize the number or contact name.",
+      "Never share your OTP, ATM PIN, CVV, or bank password with anyone.",
+      "If something still feels uneasy, call a trusted family member to double-check.",
+    ];
+
+    if (riskLevel !== "SAFE") {
+      if (dominantCategory === "digital_arrest") {
+        scamType = "Digital Arrest / Fake Police & CBI Scam";
+        realityCheck =
+          "Indian Police, CBI, ED, and Courts NEVER conduct 'Digital Arrest' over video calls, Skype, or WhatsApp, and there is NO such thing as an 'RBI Safe Account' for clearing your name.";
+        calmSummary =
+          riskLevel === "HIGH RISK SCAM"
+            ? "Stop immediately! This is a classic 'Digital Arrest' intimidation scam designed to panic you and steal your savings."
+            : "This has warning signs of a fake Police/CBI intimidation tactic. Do not panic or obey demands on the call.";
+        hangUpScript =
+          "\"I am disconnecting this call right now and will verify directly at my nearest police station.\"";
+        whatToDo = [
+          "HANG UP THE CALL RIGHT NOW — do not stay on video or audio call, no matter how loudly they threaten you.",
+          "DO NOT TRANSFER ANY MONEY, share bank balances, or keep this secret from your family.",
+          "CALL A FAMILY MEMBER AND DIAL 1930 (National Cybercrime Helpline) immediately.",
+        ];
+      } else if (dominantCategory === "fedex_drugs") {
+        scamType = "FedEx / Courier Drugs & Customs Scam";
+        realityCheck =
+          "Courier companies like FedEx or DHL NEVER transfer your call directly to Police or Narcotics (NCB) on WhatsApp/Skype, and Customs NEVER asks for online bank transfers to avoid arrest.";
+        calmSummary =
+          riskLevel === "HIGH RISK SCAM"
+            ? "This is a fake courier & drugs scam! Scammers use your name or Aadhaar to terrify you into paying fake 'verification' money."
+            : "This looks like a suspicious courier or parcel scam hook. Genuine couriers do not threaten arrest over the phone.";
+        hangUpScript =
+          "\"I did not send any parcel. I am disconnecting this call right now and verifying directly with my nearest police station.\"";
+        whatToDo = [
+          "DISCONNECT THE CALL IMMEDIATELY and block the caller's number.",
+          "DO NOT PAY ANY FINE, deposit, or 'verification' money — nobody can arrest you for a random parcel.",
+          "TELL YOUR FAMILY RIGHT NOW and report the number at 1930 or cybercrime.gov.in.",
+        ];
+      } else if (dominantCategory === "bank_kyc") {
+        scamType = "Bank KYC / Account Freeze & OTP Phishing";
+        realityCheck =
+          "Genuine Indian banks (SBI, HDFC, ICICI, Axis, etc.) NEVER ask you to click unknown SMS links, install .apk apps, share your screen, or reveal your OTP/PIN to prevent an account freeze.";
+        calmSummary =
+          riskLevel === "HIGH RISK SCAM"
+            ? "Danger! This is a phishing attempt trying to hijack your bank account or steal your OTP."
+            : "Be very careful — this message uses fake urgency about your bank or KYC to push you into clicking or sharing details.";
+        hangUpScript =
+          "\"I never share OTPs or click unknown links. I am hanging up now and calling my bank branch directly.\"";
+        whatToDo = [
+          "DO NOT CLICK ANY LINK, do not download any .apk file, and never share any OTP or PIN.",
+          "CLOSE THE MESSAGE AND CALL YOUR BANK'S OFFICIAL NUMBER printed on the back of your debit card or passbook.",
+          "IF YOU ALREADY CLICKED OR SHARED AN OTP, call 1930 immediately to freeze suspicious transfers.",
+        ];
+      } else {
+        scamType = "Suspicious Financial / Pressure Scam";
+        realityCheck =
+          "Genuine government agencies and banks never pressure you with artificial deadlines, secrecy, or urgent money transfers over phone calls or WhatsApp.";
+        calmSummary =
+          riskLevel === "HIGH RISK SCAM"
+            ? "High risk of fraud detected. The caller or message is using pressure tactics to make you act without thinking."
+            : "Some warning signs were found. Pause and verify independently before taking any action.";
+        hangUpScript =
+          "\"I do not make decisions under pressure. I am disconnecting this call now to check with my family.\"";
+        whatToDo = [
+          "PAUSE AND HANG UP — never make quick financial decisions under fear or urgency.",
+          "DO NOT SHARE OTPs, Aadhaar/PAN photos, screen access, or send money.",
+          "VERIFY WITH A TRUSTED FAMILY MEMBER or call 1930 if they threatened you.",
+        ];
+      }
+    }
+
+    return {
+      riskLevel,
+      riskScore,
+      scamType,
+      tactics: tactics.length > 0 ? tactics : ["No Scam Tactics Detected"],
+      matchedRedFlags: Array.from(matchedPhrases),
+      realityCheck,
+      whatToDo,
+      calmSummary,
+      hangUpScript,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. Live Red-Flag Highlighter ("Why This Is a Scam" Box)
+  // ---------------------------------------------------------------------------
+  function escapeRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function findHighlightIntervals(rawText, extraPhrases) {
+    const intervals = [];
+
+    // 1) Collect matches from all local Indian scam regex rules
+    for (const rule of SCAM_RULES) {
+      for (const regex of rule.patterns) {
+        const flags = regex.flags.includes("g") ? regex.flags : `${regex.flags}g`;
+        const globalRegex = new RegExp(regex.source, flags);
+        let match;
+        while ((match = globalRegex.exec(rawText)) !== null) {
+          if (match[0].length === 0) {
+            globalRegex.lastIndex += 1;
+            continue;
+          }
+          intervals.push({
+            start: match.index,
+            end: match.index + match[0].length,
+          });
+        }
+      }
+    }
+
+    // 2) Also include any exact phrases returned by Gemini AI
+    if (Array.isArray(extraPhrases)) {
+      for (const phrase of extraPhrases) {
+        const cleaned = String(phrase || "").trim();
+        if (cleaned.length < 3) continue;
+        const phraseRegex = new RegExp(escapeRegExp(cleaned), "gi");
+        let match;
+        while ((match = phraseRegex.exec(rawText)) !== null) {
+          if (match[0].length === 0) {
+            phraseRegex.lastIndex += 1;
+            continue;
+          }
+          intervals.push({
+            start: match.index,
+            end: match.index + match[0].length,
+          });
+        }
+      }
+    }
+
+    if (intervals.length === 0) return [];
+
+    // Sort and merge overlapping intervals cleanly
+    intervals.sort((a, b) => a.start - b.start || b.end - a.end);
+    const merged = [intervals[0]];
+
+    for (let i = 1; i < intervals.length; i++) {
+      const prev = merged[merged.length - 1];
+      const curr = intervals[i];
+      if (curr.start <= prev.end) {
+        prev.end = Math.max(prev.end, curr.end);
+      } else {
+        merged.push(curr);
+      }
+    }
+
+    return merged;
+  }
+
+  function renderHighlightedTranscript(rawText, result) {
+    highlightedTranscriptBox.innerHTML = "";
+
+    const intervals = findHighlightIntervals(rawText, result.matchedRedFlags);
+
+    if (result.riskLevel === "SAFE" && intervals.length === 0) {
+      whyScamBox.classList.remove("bg-rose-50/70", "border-rose-300");
+      whyScamBox.classList.add("bg-emerald-50/70", "border-emerald-300");
+      whyScamHeading.textContent = "Checked Message (No Red Flags Found)";
+      whyScamHeading.classList.remove("text-rose-950");
+      whyScamHeading.classList.add("text-emerald-950");
+      redFlagCountBadge.textContent = "0 red flags";
+      redFlagCountBadge.className =
+        "text-sm font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300";
+      highlightedTranscriptBox.classList.remove("border-rose-200");
+      highlightedTranscriptBox.classList.add("border-emerald-200");
+      highlightedTranscriptBox.textContent = rawText;
+      return;
+    }
+
+    whyScamBox.classList.remove("bg-emerald-50/70", "border-emerald-300");
+    whyScamBox.classList.add("bg-rose-50/70", "border-rose-300");
+    whyScamHeading.textContent = "Why This Is a Scam";
+    whyScamHeading.classList.remove("text-emerald-950");
+    whyScamHeading.classList.add("text-rose-950");
+    highlightedTranscriptBox.classList.remove("border-emerald-200");
+    highlightedTranscriptBox.classList.add("border-rose-200");
+
+    redFlagCountBadge.textContent =
+      intervals.length === 1
+        ? "1 red flag highlighted"
+        : `${intervals.length} red flags highlighted`;
+    redFlagCountBadge.className =
+      "text-sm font-bold px-3 py-1 rounded-full bg-red-100 text-red-900 border border-red-300";
+
+    if (intervals.length === 0) {
+      highlightedTranscriptBox.textContent = rawText;
+      return;
+    }
+
+    let cursor = 0;
+    for (const seg of intervals) {
+      if (seg.start > cursor) {
+        highlightedTranscriptBox.appendChild(
+          document.createTextNode(rawText.slice(cursor, seg.start))
+        );
+      }
+
+      const pill = document.createElement("mark");
+      pill.className =
+        "inline-block bg-red-100 text-red-900 border-2 border-red-400 font-black px-2 py-0.5 rounded-lg mx-0.5";
+      pill.textContent = rawText.slice(seg.start, seg.end);
+      highlightedTranscriptBox.appendChild(pill);
+
+      cursor = seg.end;
+    }
+
+    if (cursor < rawText.length) {
+      highlightedTranscriptBox.appendChild(
+        document.createTextNode(rawText.slice(cursor))
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10. Optional Gemini 2.5 Flash REST API Analyzer (Text + Multimodal Image)
+  // ---------------------------------------------------------------------------
+  async function analyzeWithGemini(text, apiKey, imageObj) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 16000);
+
+    const hasImage = Boolean(imageObj && imageObj.base64Data);
+    const hasText = Boolean(text && text.trim().length > 0);
+
+    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants, forged CBI/ED/Court notices).
+
+${hasImage ? "An image (screenshot / notice / message) is attached. Inspect every visual detail in the image carefully for fake police warrants, forged CBI/ED/Mumbai Police letterheads, fake stamps/signatures, phishing URLs/QR codes, courier/drugs claims, or bank KYC freeze scams." : ""}
+Analyze the provided ${hasImage && hasText ? "image and text" : hasImage ? "image" : "call transcript or message"} and return ONLY valid JSON with these exact keys:
+{
+  "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
+  "riskScore": number (0 to 100),
+  "scamType": string (concise scam category or "Safe / Normal Message"),
+  "tactics": string[] (1 to 5 clear tags such as "Fake Authority", "Fake Warrant / Notice", "Artificial Urgency", "Isolation Tactic", "Fear & Intimidation", "Financial Trap", "Fake KYC Panic", "Data / OTP Harvesting", or "None"),
+  "matchedRedFlags": string[] (exact short suspicious phrases seen in the text or image, empty array if safe),
+  "extractedSnippet": string (short plain-text summary or key text read from the image/text for evidence logging),
+  "calmSummary": string (1-2 calm, reassuring plain-English sentences for an elderly user),
+  "hangUpScript": string (one short bold quoted sentence the victim can say before hanging up, e.g. "\\"I am disconnecting this call right now and will verify directly at my nearest police station.\\"", or empty string if SAFE),
+  "realityCheck": string (1-2 bold factual sentences debunking the specific scam claim, e.g. "Indian Police & CBI NEVER conduct 'Digital Arrest' over video calls or send arrest warrants on WhatsApp."),
+  "whatToDo": string[] (exactly 3 short, direct, reassuring action steps in plain language)
+}
+
+${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provided — analyze the attached image."}`;
+
+    const parts = [{ text: prompt }];
+    if (hasImage) {
+      parts.push({
+        inlineData: {
+          mimeType: imageObj.mimeType || "image/jpeg",
+          data: imageObj.base64Data,
+        },
+      });
+    }
+
+    try {
+      const response = await fetch(
+        `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Gemini HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawContent) {
+        throw new Error("Empty Gemini response");
+      }
+
+      const cleanedJson = rawContent
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedJson);
+      return normalizeGeminiResult(parsed, text, imageObj);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  function normalizeGeminiResult(parsed, originalText, imageObj) {
+    const validLevels = ["HIGH RISK SCAM", "SUSPICIOUS", "SAFE"];
+    const hasText = Boolean(originalText && originalText.trim().length > 0);
+    const localBackup = hasText
+      ? analyzeLocally(originalText)
+      : analyzeImageFallback("", imageObj);
+
+    let riskScore = Number(parsed.riskScore);
+    if (!Number.isFinite(riskScore)) {
+      riskScore = localBackup.riskScore;
+    }
+    riskScore = Math.max(0, Math.min(100, Math.round(riskScore)));
+
+    let riskLevel = validLevels.includes(parsed.riskLevel)
+      ? parsed.riskLevel
+      : riskScore >= 60
+      ? "HIGH RISK SCAM"
+      : riskScore >= 25
+      ? "SUSPICIOUS"
+      : "SAFE";
+
+    if (hasText && localBackup.riskScore >= 70 && riskScore < 60) {
+      riskScore = localBackup.riskScore;
+      riskLevel = "HIGH RISK SCAM";
+    }
+
+    const tactics =
+      Array.isArray(parsed.tactics) && parsed.tactics.length > 0
+        ? parsed.tactics.map(String).slice(0, 6)
+        : localBackup.tactics;
+
+    const matchedRedFlags = Array.isArray(parsed.matchedRedFlags)
+      ? parsed.matchedRedFlags.map(String).filter(Boolean).slice(0, 10)
+      : localBackup.matchedRedFlags;
+
+    const whatToDo =
+      Array.isArray(parsed.whatToDo) && parsed.whatToDo.length >= 3
+        ? parsed.whatToDo.map(String).slice(0, 3)
+        : localBackup.whatToDo;
+
+    return {
+      riskLevel,
+      riskScore,
+      scamType: String(parsed.scamType || localBackup.scamType),
+      tactics,
+      matchedRedFlags,
+      extractedSnippet: parsed.extractedSnippet ? String(parsed.extractedSnippet) : "",
+      calmSummary: String(parsed.calmSummary || localBackup.calmSummary),
+      hangUpScript:
+        riskLevel === "SAFE"
+          ? ""
+          : String(parsed.hangUpScript || localBackup.hangUpScript),
+      realityCheck: String(parsed.realityCheck || localBackup.realityCheck),
+      whatToDo,
+    };
+  }
+
+  function analyzeImageFallback(text, imageObj, geminiFailed) {
+    const trimmed = (text || "").trim();
+    const textResult = trimmed ? analyzeLocally(trimmed) : null;
+
+    if (textResult && textResult.riskScore >= 60) {
+      return textResult;
+    }
+
+    const fileName = imageObj && imageObj.fileName ? imageObj.fileName : "Uploaded image";
+    const reminderPrefix = geminiFailed
+      ? "Live AI image scanning could not reach Gemini right now, so offline safety rules are shown."
+      : "No Gemini API key is saved yet. Add your Gemini API key in API Settings (top right) for live AI screenshot scanning.";
+
+    const combinedFlags = textResult ? textResult.matchedRedFlags : [];
+    const combinedTactics =
+      textResult && textResult.riskScore >= 25
+        ? Array.from(new Set(["Unverified Screenshot / Notice", ...textResult.tactics]))
+        : ["Unverified Screenshot / Notice", "Possible Fake Authority"];
+
+    return {
+      riskLevel: "SUSPICIOUS",
+      riskScore: textResult ? Math.max(55, textResult.riskScore) : 55,
+      scamType: "Screenshot / Notice Verification Needed",
+      tactics: combinedTactics,
+      matchedRedFlags: combinedFlags,
+      calmSummary: `${reminderPrefix} Treat any police warrant, CBI/ED/Court letter, or bank KYC screenshot received on WhatsApp/SMS with extreme caution (${fileName}).`,
+      hangUpScript:
+        "\"I never act on warrants or notices sent over WhatsApp. I will verify this directly at my nearest police station or official bank branch.\"",
+      realityCheck:
+        "Official Indian Police, CBI, ED, and Courts NEVER send arrest warrants, FIRs, or 'Digital Arrest' notices on WhatsApp, and never ask you to transfer money online. Add your Gemini API key in API Settings (top right) to scan screenshots automatically.",
+      whatToDo: [
+        "DO NOT PAY MONEY, scan any QR code, or call phone numbers printed inside the screenshot.",
+        "OPEN API SETTINGS (TOP RIGHT) and paste a Gemini API key if you want instant AI reading of the uploaded image, or show the screenshot to a trusted family member.",
+        "VERIFY DIRECTLY at your nearest police station or bank branch, or dial 1930 if someone is threatening you.",
+      ],
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11. Analysis Orchestration
+  // ---------------------------------------------------------------------------
+  async function runFullAnalysis(text) {
+    const trimmed = (text || "").trim();
+    const imageSnapshot = uploadedImage ? { ...uploadedImage } : null;
+
+    if (!trimmed && !imageSnapshot) {
+      showInputError(
+        "Please speak into the microphone, paste a message, upload a screenshot, or click a demo button first."
+      );
+      return;
+    }
+
+    hideInputError();
+    stopSpeaking();
+
+    const currentId = ++activeAnalysisId;
+    const apiKey = getStoredApiKey();
+
+    setAnalyzingState(true, Boolean(imageSnapshot));
+
+    const displayTranscript = trimmed
+      ? trimmed
+      : `[Uploaded Screenshot / Notice: ${imageSnapshot.fileName}]`;
+
+    try {
+      if (apiKey) {
+        try {
+          const aiResult = await analyzeWithGemini(trimmed, apiKey, imageSnapshot);
+          if (currentId !== activeAnalysisId) return;
+          const finalDisplayText =
+            trimmed ||
+            (aiResult.extractedSnippet
+              ? `[Screenshot: ${imageSnapshot.fileName}] ${aiResult.extractedSnippet}`
+              : displayTranscript);
+          renderAnalysisResult(
+            aiResult,
+            finalDisplayText,
+            imageSnapshot
+              ? "Gemini 2.5 Flash Vision + Local Shield"
+              : "Gemini 2.5 Flash + Local Shield",
+            aiResult.riskLevel === "HIGH RISK SCAM",
+            imageSnapshot
+          );
+          saveCheckToHistory(aiResult, finalDisplayText);
+          scrollToResult();
+          return;
+        } catch (err) {
+          console.warn("CalmShield Gemini API fallback triggered:", err);
+          if (currentId !== activeAnalysisId) return;
+          const fallbackResult = imageSnapshot
+            ? analyzeImageFallback(trimmed, imageSnapshot, true)
+            : analyzeLocally(trimmed);
+          renderAnalysisResult(
+            fallbackResult,
+            displayTranscript,
+            "Instant Offline Shield (Gemini unavailable — fallback active)",
+            fallbackResult.riskLevel === "HIGH RISK SCAM",
+            imageSnapshot
+          );
+          saveCheckToHistory(fallbackResult, displayTranscript);
+          scrollToResult();
+          return;
+        }
+      }
+
+      const localResult = imageSnapshot
+        ? analyzeImageFallback(trimmed, imageSnapshot, false)
+        : analyzeLocally(trimmed);
+      if (currentId !== activeAnalysisId) return;
+      renderAnalysisResult(
+        localResult,
+        displayTranscript,
+        imageSnapshot
+          ? "Offline Verification Guide (Add Gemini key in API Settings for AI image scan)"
+          : "Instant Offline Shield (Local Analyzer)",
+        localResult.riskLevel === "HIGH RISK SCAM",
+        imageSnapshot
+      );
+      saveCheckToHistory(localResult, displayTranscript);
+      scrollToResult();
+    } finally {
+      if (currentId === activeAnalysisId) {
+        setAnalyzingState(false, false);
+      }
+    }
+  }
+
+  function setAnalyzingState(loading, hasImage) {
+    analyzeBtn.disabled = loading;
+    if (loading) {
+      analyzeBtn.classList.add("opacity-75", "cursor-wait");
+      analyzeBtnText.textContent = hasImage
+        ? "Scanning Screenshot & Message..."
+        : "Checking for Scam Tactics...";
+    } else {
+      analyzeBtn.classList.remove("opacity-75", "cursor-wait");
+      analyzeBtnText.textContent = "Check If This Is a Scam";
+    }
+  }
+
+  function showInputError(msg) {
+    inputErrorMsg.textContent = msg;
+    inputErrorMsg.classList.remove("hidden");
+  }
+
+  function hideInputError() {
+    inputErrorMsg.classList.add("hidden");
+    inputErrorMsg.textContent = "";
+  }
+
+  function scrollToResult() {
+    resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 12. Render Anti-Panic Output Card
+  // ---------------------------------------------------------------------------
+  function renderAnalysisResult(result, rawText, engineLabel, autoSpeakHighRisk, imageSnapshot) {
+    resultSection.classList.remove("hidden");
+
+    resultSection.classList.remove(
+      "border-red-600",
+      "border-amber-500",
+      "border-emerald-600"
+    );
+    riskBanner.classList.remove("bg-red-700", "bg-amber-600", "bg-emerald-700");
+
+    let badgeClasses = "bg-slate-200 text-slate-900 border-slate-300";
+
+    if (result.riskLevel === "HIGH RISK SCAM") {
+      resultSection.classList.add("border-red-600");
+      riskBanner.classList.add("bg-red-700");
+      badgeClasses = "bg-red-100 text-red-900 border-red-400";
+    } else if (result.riskLevel === "SUSPICIOUS") {
+      resultSection.classList.add("border-amber-500");
+      riskBanner.classList.add("bg-amber-600");
+      badgeClasses = "bg-amber-100 text-amber-950 border-amber-400";
+    } else {
+      resultSection.classList.add("border-emerald-600");
+      riskBanner.classList.add("bg-emerald-700");
+      badgeClasses = "bg-emerald-100 text-emerald-950 border-emerald-400";
+    }
+
+    scamCategoryLabel.textContent = result.scamType;
+    riskVerdictTitle.textContent = result.riskLevel;
+    riskScoreValue.textContent = `${result.riskScore}%`;
+    riskMeterBar.style.width = `${result.riskScore}%`;
+    engineBadge.textContent = `Engine: ${engineLabel}`;
+
+    calmSummaryText.textContent = result.calmSummary;
+    realityCheckText.textContent = result.realityCheck;
+
+    // 1) Live Red-Flag Highlighter ("Why This Is a Scam")
+    renderHighlightedTranscript(rawText, result);
+
+    // 2) Scam Tactics Badges
+    tacticsBadgesContainer.innerHTML = "";
+    result.tactics.forEach((tactic) => {
+      const span = document.createElement("span");
+      span.className = `inline-flex items-center px-4 py-2 rounded-full text-base font-extrabold border-2 ${badgeClasses}`;
+      span.textContent = tactic;
+      tacticsBadgesContainer.appendChild(span);
+    });
+
+    // Matched Red Flag summary list
+    if (result.matchedRedFlags && result.matchedRedFlags.length > 0) {
+      matchedPhrasesContainer.classList.remove("hidden");
+      matchedPhrasesContainer.innerHTML = "";
+      const label = document.createElement("strong");
+      label.textContent = "Red-flag words spotted: ";
+      matchedPhrasesContainer.appendChild(label);
+      const listText = document.createTextNode(
+        result.matchedRedFlags.map((p) => `"${p}"`).join(", ")
+      );
+      matchedPhrasesContainer.appendChild(listText);
+    } else {
+      matchedPhrasesContainer.classList.add("hidden");
+      matchedPhrasesContainer.textContent = "";
+    }
+
+    // 3) "Say This & Hang Up" Script Box
+    if (result.riskLevel !== "SAFE" && result.hangUpScript) {
+      hangUpScriptBox.classList.remove("hidden");
+      hangUpScriptText.textContent = result.hangUpScript;
+    } else {
+      hangUpScriptBox.classList.add("hidden");
+      hangUpScriptText.textContent = "";
+    }
+
+    // 4) 3-Step "What To Do RIGHT NOW" Checklist
+    actionChecklist.innerHTML = "";
+    result.whatToDo.slice(0, 3).forEach((stepText, index) => {
+      const li = document.createElement("li");
+      li.className =
+        "flex items-start gap-3.5 bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm";
+
+      const numBadge = document.createElement("span");
+      numBadge.className =
+        "w-9 h-9 rounded-full bg-slate-900 text-white font-black text-lg flex items-center justify-center shrink-0 mt-0.5";
+      numBadge.textContent = String(index + 1);
+
+      const textSpan = document.createElement("span");
+      textSpan.className =
+        "text-lg sm:text-xl font-bold text-slate-900 leading-snug";
+      textSpan.textContent = stepText;
+
+      li.appendChild(numBadge);
+      li.appendChild(textSpan);
+      actionChecklist.appendChild(li);
+    });
+
+    // 5) Update WhatsApp Emergency Alert Link & Copy Evidence Report Button
+    const waMessage =
+      result.riskLevel === "SAFE"
+        ? `Hi, I checked a message on CalmShield and it looks safe (${result.riskScore}% risk), just letting you know.`
+        : `URGENT HELP: I just received a suspicious call/message! CalmShield flagged it as ${result.riskLevel} (${result.riskScore}% risk — ${result.scamType}). Please call me right now before I take any action.`;
+    whatsappAlertBtn.href = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+    if (result.riskLevel !== "SAFE") {
+      copyReportBtn.classList.remove("hidden");
+      lastRenderedEvidence = {
+        timestamp: new Date(),
+        riskLevel: result.riskLevel,
+        riskScore: result.riskScore,
+        scamType: result.scamType,
+        tactics: result.tactics || [],
+        matchedRedFlags: result.matchedRedFlags || [],
+        fullText: rawText,
+        imageName: imageSnapshot && imageSnapshot.fileName ? imageSnapshot.fileName : "",
+      };
+    } else {
+      copyReportBtn.classList.add("hidden");
+      lastRenderedEvidence = null;
+    }
+
+    // 6) Prepare Voice Alert & Steps Audio
+    currentVoiceAlertText =
+      result.riskLevel === "HIGH RISK SCAM"
+        ? HIGH_RISK_VOICE_ALERT
+        : result.riskLevel === "SUSPICIOUS"
+        ? `Be careful. This message looks suspicious. ${result.realityCheck}`
+        : `This message looks safe. ${result.calmSummary}`;
+
+    currentStepsSpokenText = `${result.riskLevel}. Risk score ${result.riskScore} percent. ${result.calmSummary} Reality check: ${result.realityCheck} What to do right now: Step 1, ${result.whatToDo[0] || ""}. Step 2, ${result.whatToDo[1] || ""}. Step 3, ${result.whatToDo[2] || ""}.`;
+
+    updateVoiceButtonLabels();
+
+    if (autoSpeakHighRisk && result.riskLevel === "HIGH RISK SCAM") {
+      speakText(currentVoiceAlertText, "alert");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 13. Calm Voice Alert & Text-to-Speech (Web Speech Synthesis API)
+  // ---------------------------------------------------------------------------
+  function updateVoiceButtonLabels() {
+    if (activeSpeechMode === "alert") {
+      voiceAlertBtnLabel.textContent = "Mute Voice Alert";
+      speakResultLabel.textContent = "Read 3 Steps Aloud";
+    } else if (activeSpeechMode === "steps") {
+      voiceAlertBtnLabel.textContent = "Mute / Replay Voice Alert";
+      speakResultLabel.textContent = "Mute 3 Steps";
+    } else {
+      voiceAlertBtnLabel.textContent = "Mute / Replay Voice Alert";
+      speakResultLabel.textContent = "Read 3 Steps Aloud";
+    }
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    activeSpeechMode = null;
+    updateVoiceButtonLabels();
+  }
+
+  function speakText(text, mode) {
+    if (!("speechSynthesis" in window) || !text) {
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-IN";
+    utterance.rate = 0.92;
+    utterance.pitch = 1.0;
+
+    utterance.onend = () => {
+      if (activeSpeechMode === mode) {
+        activeSpeechMode = null;
+        updateVoiceButtonLabels();
+      }
+    };
+    utterance.onerror = () => {
+      activeSpeechMode = null;
+      updateVoiceButtonLabels();
+    };
+
+    activeSpeechMode = mode;
+    updateVoiceButtonLabels();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  voiceAlertBtn.addEventListener("click", () => {
+    if (activeSpeechMode === "alert") {
+      stopSpeaking();
+    } else {
+      speakText(currentVoiceAlertText, "alert");
+    }
+  });
+
+  speakResultBtn.addEventListener("click", () => {
+    if (activeSpeechMode === "steps") {
+      stopSpeaking();
+    } else {
+      speakText(currentStepsSpokenText, "steps");
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 14. Multimodal Screenshot Upload & Preview
+  // ---------------------------------------------------------------------------
+  function clearUploadedImage() {
+    uploadedImage = null;
+    imageUploadInput.value = "";
+    imagePreviewThumb.src = "";
+    imageFileName.textContent = "";
+    imagePreviewBox.classList.add("hidden");
+  }
+
+  imageUploadInput.addEventListener("change", (event) => {
+    const file = event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+
+    if (!file.type || !file.type.startsWith("image/")) {
+      showInputError("Please upload a valid image file (PNG, JPG, WebP, etc.).");
+      clearUploadedImage();
+      return;
+    }
+
+    hideInputError();
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const commaIdx = dataUrl.indexOf(",");
+      const base64Data = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : "";
+
+      uploadedImage = {
+        base64Data,
+        mimeType: file.type || "image/jpeg",
+        dataUrl,
+        fileName: file.name || "screenshot.png",
+      };
+
+      imagePreviewThumb.src = dataUrl;
+      imageFileName.textContent = uploadedImage.fileName;
+      imagePreviewBox.classList.remove("hidden");
+
+      if (isListening) {
+        stopMicListening(false);
+      }
+      runFullAnalysis(scamInputText.value);
+    };
+    reader.onerror = () => {
+      showInputError("Could not read the uploaded image. Please try another screenshot.");
+      clearUploadedImage();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removeImageBtn.addEventListener("click", () => {
+    clearUploadedImage();
+  });
+
+  // ---------------------------------------------------------------------------
+  // 15. 1-Click Cybercrime Evidence Report Generator & Toast
+  // ---------------------------------------------------------------------------
+  function showToast(message) {
+    toastNotification.textContent = message;
+    toastNotification.classList.remove("hidden");
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+    }
+    toastTimer = setTimeout(() => {
+      toastNotification.classList.add("hidden");
+    }, 3500);
+  }
+
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_err) {
+        // fallback below
+      }
+    }
+    try {
+      const tempArea = document.createElement("textarea");
+      tempArea.value = text;
+      tempArea.setAttribute("readonly", "");
+      tempArea.style.position = "fixed";
+      tempArea.style.opacity = "0";
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(tempArea);
+      return copied;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function buildCybercrimeReport(evidence) {
+    const dt = evidence.timestamp instanceof Date ? evidence.timestamp : new Date();
+    const formattedDate = dt.toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    const lines = [
+      "=== CALMSHIELD CYBERCRIME INCIDENT SUMMARY ===",
+      `Date & Time: ${formattedDate}`,
+      `Risk Level: ${evidence.riskLevel} (${evidence.riskScore}%)`,
+      `Suspected Scam Type: ${evidence.scamType}`,
+      `Detected Scam Tactics: ${evidence.tactics.length ? evidence.tactics.join(", ") : "None"}`,
+      `Red-Flag Phrases: ${evidence.matchedRedFlags.length ? evidence.matchedRedFlags.join(", ") : "None"}`,
+    ];
+
+    if (evidence.imageName) {
+      lines.push(`Attached Screenshot / Notice: ${evidence.imageName}`);
+    }
+
+    lines.push(
+      "",
+      "--- Full Transcript / Message ---",
+      evidence.fullText || "(No text transcript)",
+      "=============================================="
+    );
+
+    return lines.join("\n");
+  }
+
+  copyReportBtn.addEventListener("click", async () => {
+    if (!lastRenderedEvidence) return;
+    const report = buildCybercrimeReport(lastRenderedEvidence);
+    const ok = await copyToClipboard(report);
+    if (ok) {
+      showToast("Copied! Ready to paste on cybercrime.gov.in");
+    } else {
+      showToast("Could not auto-copy. Please allow clipboard access.");
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 16. Recent Checks History (Family Safety Log)
+  // ---------------------------------------------------------------------------
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_HISTORY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function saveHistory(entries) {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_HISTORY,
+        JSON.stringify(entries.slice(0, MAX_HISTORY_ITEMS))
+      );
+    } catch (_err) {
+      // ignore storage errors
+    }
+  }
+
+  function saveCheckToHistory(result, displayContent) {
+    const cleaned = String(displayContent || "").replace(/\s+/g, " ").trim();
+    const snippet =
+      cleaned.length > 110 ? `${cleaned.slice(0, 107)}...` : cleaned || "Checked item";
+
+    const now = new Date();
+    const entry = {
+      timestamp: now.toISOString(),
+      displayTime: now.toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+      snippet,
+      riskLevel: result.riskLevel,
+      riskScore: result.riskScore,
+      scamType: result.scamType,
+    };
+
+    const existing = loadHistory();
+    const updated = [entry, ...existing].slice(0, MAX_HISTORY_ITEMS);
+    saveHistory(updated);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const entries = loadHistory();
+    historyCountBadge.textContent = String(entries.length);
+    historyList.innerHTML = "";
+
+    if (entries.length === 0) {
+      const emptyLi = document.createElement("li");
+      emptyLi.className = "text-base text-slate-600 font-semibold py-2";
+      emptyLi.textContent = "No checks saved yet. Tested calls, messages, or screenshots will appear here.";
+      historyList.appendChild(emptyLi);
+      return;
+    }
+
+    entries.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "bg-white border-2 border-slate-200 rounded-xl p-4 shadow-xs space-y-1.5";
+
+      const topRow = document.createElement("div");
+      topRow.className = "flex flex-wrap items-center justify-between gap-2";
+
+      const badge = document.createElement("span");
+      let badgeTone = "bg-emerald-100 text-emerald-950 border-emerald-300";
+      if (item.riskLevel === "HIGH RISK SCAM") {
+        badgeTone = "bg-red-100 text-red-900 border-red-300";
+      } else if (item.riskLevel === "SUSPICIOUS") {
+        badgeTone = "bg-amber-100 text-amber-950 border-amber-300";
+      }
+      badge.className = `inline-flex items-center px-3 py-1 rounded-full text-sm font-extrabold border ${badgeTone}`;
+      badge.textContent = `${item.riskLevel} (${item.riskScore}%)`;
+
+      const timeEl = document.createElement("span");
+      timeEl.className = "text-sm font-semibold text-slate-500";
+      timeEl.textContent = item.displayTime || item.timestamp;
+
+      topRow.appendChild(badge);
+      topRow.appendChild(timeEl);
+
+      const snippetEl = document.createElement("p");
+      snippetEl.className = "text-base font-medium text-slate-800 break-words";
+      snippetEl.textContent = item.snippet;
+
+      li.appendChild(topRow);
+      li.appendChild(snippetEl);
+      historyList.appendChild(li);
+    });
+  }
+
+  historyToggleBtn.addEventListener("click", () => {
+    const isHidden = historyPanel.classList.contains("hidden");
+    historyPanel.classList.toggle("hidden", !isHidden);
+    historyToggleBtn.setAttribute("aria-expanded", String(isHidden));
+    historyChevron.classList.toggle("rotate-180", isHidden);
+  });
+
+  clearHistoryBtn.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_HISTORY);
+    } catch (_err) {
+      // ignore storage errors
+    }
+    renderHistory();
+    showToast("Recent check history cleared.");
+  });
+
+  // ---------------------------------------------------------------------------
+  // 17. Clear / New Check, Demo & Analyze Event Listeners
+  // ---------------------------------------------------------------------------
+  function resetAllForNewCheck(scrollToTop) {
+    if (isListening) {
+      stopMicListening(false);
+    }
+    stopSpeaking();
+    activeAnalysisId += 1;
+    liveHighRiskAlerted = false;
+    lastRenderedEvidence = null;
+    clearUploadedImage();
+    scamInputText.value = "";
+    committedTranscript = "";
+    hideInputError();
+    micStatusBox.classList.add("hidden");
+    resultSection.classList.add("hidden");
+
+    if (scrollToTop) {
+      const topEl = document.getElementById("topAnchor");
+      if (topEl && topEl.scrollIntoView) {
+        topEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    scamInputText.focus();
+  }
+
+  demoButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const demoKey = btn.getAttribute("data-demo");
+      const demoText = DEMO_SCENARIOS[demoKey];
+      if (!demoText) return;
+
+      if (isListening) {
+        stopMicListening(false);
+      }
+      clearUploadedImage();
+      scamInputText.value = demoText;
+      committedTranscript = demoText;
+      runFullAnalysis(demoText);
+    });
+  });
+
+  analyzeBtn.addEventListener("click", () => {
+    if (isListening) {
+      stopMicListening(false);
+    }
+    runFullAnalysis(scamInputText.value);
+  });
+
+  clearInputBtn.addEventListener("click", () => resetAllForNewCheck(false));
+  newCheckResultBtn.addEventListener("click", () => resetAllForNewCheck(true));
+
+  // Initialize settings, Senior Mode & Recent Checks History on load
+  initSeniorMode();
+  updateApiStatusUI();
+  renderHistory();
+})();
