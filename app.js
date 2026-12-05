@@ -140,16 +140,27 @@
       ],
     },
     {
-      id: "parcel_drugs_bait",
+      id: "parcel_mention",
       category: "fedex_drugs",
-      tactic: "Parcel / Drugs Bait",
-      weight: 34,
+      tactic: "Courier Mention",
+      weight: 10,
       patterns: [
         /\bfed\s*e?x(?:\s*courier)?\b/i,
         /\bd\s*h\s*l\b/i,
         /\bblue\s*dart\b/i,
         /\bparcel\b/i,
         /\bcourier\b/i,
+        /फेडएक्स/u,
+        /पार्सल/u,
+        /कूरियर/u,
+      ],
+    },
+    {
+      id: "parcel_drugs_bait",
+      category: "fedex_drugs",
+      tactic: "Parcel / Drugs Bait",
+      weight: 34,
+      patterns: [
         /\bmdma\s*drugs\b/i,
         /\bmdma\b/i,
         /\bdrugs\b/i,
@@ -159,13 +170,21 @@
         /\bfake\s*passports?\b/i,
         /\bseized\s*(?:by|at)\s*customs\b/i,
         /\billegal\s*(?:items|package|parcel)\b/i,
-        /फेडएक्स/u,
-        /पार्सल/u,
-        /कूरियर/u,
         /ड्रग्स/u,
         /नशीला\s*पदार्थ/u,
         /नकली\s*पासपोर्ट/u,
         /कस्टम/u,
+      ],
+    },
+    {
+      id: "kyc_mention",
+      category: "bank_kyc",
+      tactic: "KYC Mention",
+      weight: 10,
+      patterns: [
+        /\bupdate\s*(?:your\s*)?(?:pan(?:\s*and\s*aadhaar)?\s*kyc|pan|aadhaar|aadhar|k\s*y\s*c)\b/i,
+        /\bre[-\s]?k\s*y\s*c\b/i,
+        /केवाईसी/u,
       ],
     },
     {
@@ -174,9 +193,7 @@
       tactic: "Fake KYC Panic",
       weight: 34,
       patterns: [
-        /\bk\s*y\s*c\s*(?:is\s*)?(?:blocked|expired|suspended|pending|update|invalid)\b/i,
-        /\bupdate\s*(?:your\s*)?(?:pan(?:\s*and\s*aadhaar)?\s*kyc|pan|aadhaar|aadhar|k\s*y\s*c)\b/i,
-        /\bre[-\s]?k\s*y\s*c\b/i,
+        /\bk\s*y\s*c\s*(?:is\s*)?(?:blocked|expired|suspended|pending|invalid)\b/i,
         /\baccount\s*(?:will\s*be\s*)?(?:blocked(?:\s*and\s*frozen)?|frozen|freeze|suspended|closed|deactivated)\b/i,
         /\baccount\s*freeze\b/i,
         /\b(?:khata|account)\s*band(?:\s*ho\s*jayega)?\b/i,
@@ -184,24 +201,31 @@
         /\belectricity\s*(?:will\s*be\s*)?(?:disconnected|cut)\b/i,
         /\bbijli\s*kat\b/i,
         /\bdebit\s*card\s*blocked\b/i,
-        /केवाईसी/u,
         /(?:खाता|अकाउंट)\s*(?:बंद|ब्लॉक|फ्रीज)/u,
         /सिम\s*(?:बंद|ब्लॉक)/u,
+      ],
+    },
+    {
+      id: "otp_mention",
+      category: "bank_kyc",
+      tactic: "OTP Mention",
+      weight: 10,
+      patterns: [
+        /\bo\s*t\s*p\b/i,
+        /\bc\s*v\s*v\b/i,
+        /ओटीपी/u,
       ],
     },
     {
       id: "otp_and_phishing",
       category: "bank_kyc",
       tactic: "Data / OTP Harvesting",
-      weight: 30,
+      weight: 32,
       patterns: [
-        /\bshare\s*(?:the\s*|your\s*)?(?:6-digit\s*)?o\s*t\s*p\b/i,
-        /\btell\s*(?:me\s*)?(?:the\s*)?o\s*t\s*p\b/i,
-        /\bo\s*t\s*p\s*(?:batao|bhejo|do|share)\b/i,
-        /\bo\s*t\s*p\b/i,
-        /\bc\s*v\s*v\b/i,
-        /\batm\s*pin\b/i,
-        /\bupi\s*pin\b/i,
+        /\b(?:share|tell(?:\s*me)?|give(?:\s*me)?|send|enter|provide|asking\s*for)\s*(?:the\s*|your\s*)?(?:6-digit\s*)?o\s*t\s*p\b/i,
+        /\bo\s*t\s*p\s*(?:batao|bataiye|bhejo|do|de\s*do|share(?:\s*karo)?|maang)\b/i,
+        /\b(?:share|tell|give)\s*(?:me\s*)?(?:your\s*)?(?:c\s*v\s*v|atm\s*pin|upi\s*pin)\b/i,
+        /ओटीपी\s*(?:बताओ|बताइए|भेजो|दो|शेयर|मांग)/u,
         /\banydesk\b/i,
         /\bteamviewer\b/i,
         /\bquicksupport\b/i,
@@ -210,7 +234,7 @@
         /\bshare\s*(?:your\s*)?screen\b/i,
         /[\w.-]+\.apk\b/i,
         /\bclick\s*(?:this|the)\s*link\b/i,
-        /ओटीपी/u,
+        /\b(?:https?:\/\/|bit\.ly|tinyurl)\S+/i,
         /स्क्रीन\s*शेयर/u,
         /लिंक\s*पर\s*क्लिक/u,
       ],
@@ -1001,6 +1025,10 @@
   // ---------------------------------------------------------------------------
   function analyzeLocally(rawText) {
     const text = rawText.trim();
+    const textWithoutSafeNegations = text
+      .replace(/\b(?:do\s*not|don'?t|never)\s+share\b[^.!?\n]{0,30}\b(?:o\s*t\s*p|c\s*v\s*v|pin)\b/gi, " ")
+      .replace(/(?:किसी\s*को\s*)?(?:ओटीपी|otp|पिन)\s*(?:मत|न)\s*(?:बताएं|बताओ|शेयर\s*करें)/giu, " ");
+
     const matchedRules = [];
     const matchedPhrases = new Set();
     const categoryScores = {
@@ -1012,9 +1040,11 @@
     let rawScore = 0;
 
     for (const rule of SCAM_RULES) {
+      const targetText =
+        rule.id === "otp_and_phishing" ? textWithoutSafeNegations : text;
       let ruleMatched = false;
       for (const regex of rule.patterns) {
-        const match = text.match(regex);
+        const match = targetText.match(regex);
         if (match) {
           ruleMatched = true;
           matchedPhrases.add(match[0].trim());
@@ -1037,18 +1067,35 @@
     }
     if (
       matchedIds.has("parcel_drugs_bait") &&
-      (matchedIds.has("fake_authority") || matchedIds.has("identity_bait"))
+      (matchedIds.has("parcel_mention") || matchedIds.has("fake_authority") || matchedIds.has("identity_bait"))
     ) {
       rawScore += 15;
     }
     if (
-      matchedIds.has("kyc_freeze_panic") &&
+      (matchedIds.has("kyc_freeze_panic") || matchedIds.has("kyc_mention")) &&
       (matchedIds.has("artificial_urgency") || matchedIds.has("otp_and_phishing"))
     ) {
       rawScore += 15;
     }
     if (matchedIds.has("rbi_safe_account") && matchedIds.has("fake_authority")) {
       rawScore += 15;
+    }
+
+    // Reduce false alarm for standard legitimate OTP SMSes (e.g., "Your SBI OTP is 123456. Do not share OTP.")
+    const hasLegitOtpPattern =
+      /\b(?:is\s+your\s+o\s*t\s*p|o\s*t\s*p\s+(?:is|for)\s+|valid\s+for\s+\d+\s*(?:min|minute|minutes)|do\s*not\s+share|don'?t\s+share|never\s+share)\b/i.test(
+        text
+      );
+    if (
+      hasLegitOtpPattern &&
+      !matchedIds.has("otp_and_phishing") &&
+      !matchedIds.has("kyc_freeze_panic") &&
+      !matchedIds.has("fake_authority") &&
+      !matchedIds.has("digital_arrest_explicit") &&
+      !matchedIds.has("parcel_drugs_bait") &&
+      !matchedIds.has("money_demand")
+    ) {
+      rawScore = Math.min(rawScore, 10);
     }
 
     const riskScore = Math.max(0, Math.min(100, Math.round(rawScore)));
@@ -1077,7 +1124,10 @@
       riskLevel = "SUSPICIOUS";
     }
 
-    const tactics = Array.from(new Set(matchedRules.map((r) => r.tactic)));
+    const tactics =
+      riskLevel === "SAFE"
+        ? ["No Scam Tactics Detected"]
+        : Array.from(new Set(matchedRules.map((r) => r.tactic)));
 
     let scamType = "No Scam Signals Found";
     let realityCheck =
@@ -1159,8 +1209,8 @@
       riskLevel,
       riskScore,
       scamType,
-      tactics: tactics.length > 0 ? tactics : ["No Scam Tactics Detected"],
-      matchedRedFlags: Array.from(matchedPhrases),
+      tactics,
+      matchedRedFlags: riskLevel === "SAFE" ? [] : Array.from(matchedPhrases),
       realityCheck,
       whatToDo,
       calmSummary,
@@ -1241,7 +1291,7 @@
 
     const intervals = findHighlightIntervals(rawText, result.matchedRedFlags);
 
-    if (result.riskLevel === "SAFE" && intervals.length === 0) {
+    if (result.riskLevel === "SAFE") {
       whyScamBox.classList.remove("bg-rose-50/70", "border-rose-300");
       whyScamBox.classList.add("bg-emerald-50/70", "border-emerald-300");
       whyScamHeading.textContent = "Checked Message (No Red Flags Found)";
