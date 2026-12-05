@@ -21,5 +21,5 @@ CalmShield targets **Stage 2: The Hook** — the critical moment when scammers u
 - Browser Web Speech API (Speech Recognition & Speech Synthesis)
 
 ## Live Demo
-[Paste your Vercel link here after deployment]
+https://calmsheild.vercel.app/
 
