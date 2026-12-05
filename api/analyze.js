@@ -1,0 +1,139 @@
+/**
+ * Vercel Serverless Function: /api/analyze
+ * Proxies text, screenshot, or audio scam checks to Google Gemini 2.5 Flash
+ * using the server-side GEMINI_API_KEY environment variable so no secret key
+ * is ever exposed in public GitHub code or client-side JavaScript.
+ */
+
+const GEMINI_ENDPOINT =
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+module.exports = async function handler(req, res) {
+  if (req.method === "GET") {
+    return res.status(200).json({
+      configured: Boolean((process.env.GEMINI_API_KEY || "").trim()),
+    });
+  }
+
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "GET, POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    return res.status(503).json({
+      error: "GEMINI_API_KEY_NOT_CONFIGURED",
+      message: "Add GEMINI_API_KEY in Vercel Project Settings -> Environment Variables.",
+    });
+  }
+
+  try {
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    const image = body.image && body.image.base64Data ? body.image : null;
+    const audio = body.audio && body.audio.base64Data ? body.audio : null;
+    const language = typeof body.language === "string" ? body.language : "en-IN";
+
+    if (!text && !image && !audio) {
+      return res.status(400).json({ error: "No text, image, or audio provided" });
+    }
+
+    const replyLangHint =
+      language === "hi-IN"
+        ? "Write aiScammerReply in firm, clear Hindi (Devanagari) so it can be spoken aloud on speakerphone to stop the scammer."
+        : "Write aiScammerReply in firm, clear, authoritative Indian English so it can be spoken aloud on speakerphone to stop the scammer.";
+
+    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants).
+
+Be careful NOT to flag normal benign messages (such as a real bank OTP SMS that says "Your OTP is 123456. Do not share OTP with anyone", or a normal delivery/KYC mention with no threats or demands) as scams.
+${image ? "An image (screenshot / notice) is attached. Inspect it carefully for fake police warrants, forged CBI/ED letterheads, phishing URLs/QR codes, or bank KYC scams." : ""}
+${audio ? "Recorded call audio is attached. Transcribe what the speaker said in extractedSnippet and evaluate it for Indian scam tactics." : ""}
+
+Return ONLY valid JSON with these exact keys:
+{
+  "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
+  "riskScore": number (0 to 100),
+  "scamType": string (concise scam category or "Safe / Normal Message"),
+  "tactics": string[] (1 to 5 clear tags such as "Fake Authority", "Fake Warrant / Notice", "Artificial Urgency", "Isolation Tactic", "Fear & Intimidation", "Financial Trap", "Fake KYC Panic", "Data / OTP Harvesting", or "No Scam Tactics Detected"),
+  "matchedRedFlags": string[] (exact short suspicious phrases seen in the text/image/audio, empty array if SAFE),
+  "extractedSnippet": string (short plain-text summary or transcript read from the image/audio, empty string if only text was sent),
+  "calmSummary": string (1-2 calm, reassuring plain-English sentences for an elderly user),
+  "hangUpScript": string (one short bold quoted sentence the victim can say before hanging up, or empty string if SAFE),
+  "aiScammerReply": string (2 short, firm, authoritative sentences that the AI itself can speak aloud on speakerphone to the scammer if the victim freezes/goes blank, warning them the call is recorded and being reported to 1930 cybercrime helpline; empty string if SAFE. ${replyLangHint}),
+  "realityCheck": string (1-2 bold factual sentences debunking the specific scam claim),
+  "whatToDo": string[] (exactly 3 short, direct, reassuring action steps in plain language)
+}
+
+${text ? `Message / Call Transcript:\n"""\n${text}\n"""` : "Analyze the attached media."}`;
+
+    const parts = [{ text: prompt }];
+    if (image) {
+      parts.push({
+        inlineData: {
+          mimeType: image.mimeType || "image/jpeg",
+          data: image.base64Data,
+        },
+      });
+    }
+    if (audio) {
+      parts.push({
+        inlineData: {
+          mimeType: (audio.mimeType || "audio/webm").split(";")[0],
+          data: audio.base64Data,
+        },
+      });
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 18000);
+
+    try {
+      const upstream = await fetch(
+        `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
+
+      if (!upstream.ok) {
+        const errBody = await upstream.text();
+        return res.status(502).json({
+          error: `Gemini upstream error ${upstream.status}`,
+          details: errBody.slice(0, 300),
+        });
+      }
+
+      const data = await upstream.json();
+      const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawContent) {
+        return res.status(502).json({ error: "Empty Gemini response" });
+      }
+
+      const cleaned = rawContent
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+
+      const parsed = JSON.parse(cleaned);
+      return res.status(200).json(parsed);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  } catch (err) {
+    return res.status(500).json({
+      error: "Server analysis failed",
+      message: err && err.message ? err.message : "Unknown error",
+    });
+  }
+};

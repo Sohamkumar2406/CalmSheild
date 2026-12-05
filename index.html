@@ -223,6 +223,27 @@
         </button>
 
         <div id="micStatusBox" class="hidden rounded-xl px-4 py-3 text-base font-semibold border flex items-center gap-2.5" role="status" aria-live="polite"></div>
+
+        <!-- Auto-Answer Scammer Toggle (Hands-Free Speaker Defense) -->
+        <label
+          for="autoReplyToggle"
+          class="flex items-center justify-between gap-3 bg-indigo-50/80 border-2 border-indigo-200 rounded-xl px-4 py-3 cursor-pointer hover:bg-indigo-50 transition"
+        >
+          <div class="pr-2">
+            <span class="block text-base sm:text-lg font-extrabold text-indigo-950">
+              Hands-Free AI Defense (If You Freeze / Go Blank)
+            </span>
+            <span class="block text-sm font-medium text-indigo-900">
+              When a High-Risk Scam is heard on speakerphone, AI will automatically speak back to the scammer for you.
+            </span>
+          </div>
+          <input
+            id="autoReplyToggle"
+            type="checkbox"
+            checked
+            class="w-6 h-6 accent-indigo-700 shrink-0 cursor-pointer"
+          />
+        </label>
       </div>
 
       <!-- Textarea + Screenshot / Fake Notice Upload -->
@@ -390,15 +411,29 @@
           <div id="matchedPhrasesContainer" class="hidden mt-3 text-base text-slate-700 bg-slate-100 rounded-xl p-3.5 border border-slate-200"></div>
         </div>
 
-        <!-- "Say This & Hang Up" Script Box -->
-        <div id="hangUpScriptBox" class="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-5 shadow-sm">
-          <div class="flex items-center gap-2.5 mb-2">
+        <!-- "Say This & Hang Up" Script Box + AI Hands-Free Speaker Defense -->
+        <div id="hangUpScriptBox" class="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-5 shadow-sm space-y-4">
+          <div class="flex items-center gap-2.5">
             <svg class="w-7 h-7 text-indigo-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
             </svg>
             <h3 class="text-xl font-black text-indigo-950 uppercase tracking-wide">Say This &amp; Hang Up</h3>
           </div>
           <blockquote id="hangUpScriptText" class="text-xl sm:text-2xl font-black text-slate-950 leading-snug bg-white p-4 rounded-xl border border-indigo-200"></blockquote>
+
+          <div class="pt-1 space-y-2.5">
+            <button
+              id="aiSpeakBackBtn"
+              type="button"
+              class="w-full min-h-[60px] px-5 py-3.5 rounded-2xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-lg sm:text-xl shadow-md transition flex items-center justify-center gap-2.5"
+            >
+              <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+              </svg>
+              <span id="aiSpeakBackLabel">If You Freeze — Let AI Answer the Scammer</span>
+            </button>
+            <p id="aiReplyStatusText" class="hidden text-base font-bold text-indigo-950 bg-indigo-100 border border-indigo-300 rounded-xl px-4 py-2.5"></p>
+          </div>
         </div>
 
         <!-- Reality Check Box -->

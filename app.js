@@ -11,6 +11,7 @@
   const STORAGE_KEY_SENIOR_MODE = "calmshield_senior_mode";
   const STORAGE_KEY_HISTORY = "calmshield_history";
   const MAX_HISTORY_ITEMS = 5;
+  const SERVER_ANALYZE_ENDPOINT = "/api/analyze";
   const GEMINI_ENDPOINT =
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
@@ -339,6 +340,7 @@
   const micLiveIndicator = document.getElementById("micLiveIndicator");
   const micBtnLabel = document.getElementById("micBtnLabel");
   const micStatusBox = document.getElementById("micStatusBox");
+  const autoReplyToggle = document.getElementById("autoReplyToggle");
 
   const scamInputText = document.getElementById("scamInputText");
   const imageUploadInput = document.getElementById("imageUploadInput");
@@ -374,6 +376,9 @@
   const matchedPhrasesContainer = document.getElementById("matchedPhrasesContainer");
   const hangUpScriptBox = document.getElementById("hangUpScriptBox");
   const hangUpScriptText = document.getElementById("hangUpScriptText");
+  const aiSpeakBackBtn = document.getElementById("aiSpeakBackBtn");
+  const aiSpeakBackLabel = document.getElementById("aiSpeakBackLabel");
+  const aiReplyStatusText = document.getElementById("aiReplyStatusText");
   const realityCheckText = document.getElementById("realityCheckText");
   const actionChecklist = document.getElementById("actionChecklist");
   const whatsappAlertBtn = document.getElementById("whatsappAlertBtn");
@@ -401,8 +406,35 @@
 
   let currentVoiceAlertText = HIGH_RISK_VOICE_ALERT;
   let currentStepsSpokenText = "";
-  let activeSpeechMode = null; // "alert" | "steps" | null
+  let currentAiScammerReply = "";
+  let pendingAutoScammerReply = false;
+  let serverAiConfigured = false;
+  let activeSpeechMode = null; // "alert" | "steps" | "scammer_reply" | null
   let activeAnalysisId = 0;
+
+  function hasAiBackend() {
+    return serverAiConfigured || Boolean(getStoredApiKey());
+  }
+
+  async function detectServerAiAvailability() {
+    if (
+      typeof window === "undefined" ||
+      !window.location ||
+      window.location.protocol === "file:" ||
+      typeof fetch !== "function"
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(SERVER_ANALYZE_ENDPOINT, { method: "GET" });
+      if (res.ok) {
+        const info = await res.json();
+        serverAiConfigured = Boolean(info && info.configured);
+      }
+    } catch (_err) {
+      serverAiConfigured = false;
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // 5. Senior Mode (Extra Large Text) Toggle
@@ -869,7 +901,7 @@
         );
         stopMicListening(false, true);
       } else if (errCode === "network" || errCode === "service-not-allowed") {
-        if (getStoredApiKey() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
+        if (hasAiBackend() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
           stopMicListening(false, true);
           startAudioRecorderFallback();
           return;
@@ -940,7 +972,7 @@
     micRestartCount = 0;
 
     if (!SpeechRecognitionAPI) {
-      if (getStoredApiKey() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
+      if (hasAiBackend() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
         startAudioRecorderFallback();
       } else {
         showMicStatus(
@@ -1135,11 +1167,16 @@
     let calmSummary =
       "This text looks normal and does not show the warning signs of an Indian phone or message scam.";
     let hangUpScript = "";
+    let aiScammerReply = "";
     let whatToDo = [
       "Verify the sender if you do not recognize the number or contact name.",
       "Never share your OTP, ATM PIN, CVV, or bank password with anyone.",
       "If something still feels uneasy, call a trusted family member to double-check.",
     ];
+
+    const isHindiMode =
+      (speechLangSelect && speechLangSelect.value === "hi-IN") ||
+      /[\u0900-\u097F]/.test(text);
 
     if (riskLevel !== "SAFE") {
       if (dominantCategory === "digital_arrest") {
@@ -1152,6 +1189,9 @@
             : "This has warning signs of a fake Police/CBI intimidation tactic. Do not panic or obey demands on the call.";
         hangUpScript =
           "\"I am disconnecting this call right now and will verify directly at my nearest police station.\"";
+        aiScammerReply = isHindiMode
+          ? "सावधान। यह कॉल रिकॉर्ड की जा रही है। भारतीय पुलिस या सीबीआई वीडियो कॉल पर कोई डिजिटल अरेस्ट नहीं करती और कोई आरबीआई सेफ अकाउंट नहीं होता। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर आपकी शिकायत दर्ज कर रहे हैं।"
+          : "Attention caller. This call is being recorded. Indian Police and CBI never conduct digital arrests over video calls and there is no RBI safe account. We are disconnecting now and reporting this number to the 1930 cybercrime helpline.";
         whatToDo = [
           "HANG UP THE CALL RIGHT NOW — do not stay on video or audio call, no matter how loudly they threaten you.",
           "DO NOT TRANSFER ANY MONEY, share bank balances, or keep this secret from your family.",
@@ -1167,6 +1207,9 @@
             : "This looks like a suspicious courier or parcel scam hook. Genuine couriers do not threaten arrest over the phone.";
         hangUpScript =
           "\"I did not send any parcel. I am disconnecting this call right now and verifying directly with my nearest police station.\"";
+        aiScammerReply = isHindiMode
+          ? "सावधान। इस नंबर से कोई पार्सल नहीं भेजा गया है। कूरियर कंपनी कभी भी कॉल पुलिस या नारकोटिक्स को ट्रांसफर नहीं करती। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर रिपोर्ट कर रहे हैं।"
+          : "Attention caller. No parcel was sent from this number. Courier companies never transfer calls to police or demand verification money. We are disconnecting now and reporting this number to 1930.";
         whatToDo = [
           "DISCONNECT THE CALL IMMEDIATELY and block the caller's number.",
           "DO NOT PAY ANY FINE, deposit, or 'verification' money — nobody can arrest you for a random parcel.",
@@ -1182,6 +1225,9 @@
             : "Be very careful — this message uses fake urgency about your bank or KYC to push you into clicking or sharing details.";
         hangUpScript =
           "\"I never share OTPs or click unknown links. I am hanging up now and calling my bank branch directly.\"";
+        aiScammerReply = isHindiMode
+          ? "सावधान। हम फोन पर कभी ओटीपी, पिन या केवाईसी की जानकारी नहीं देते। हम सीधे अपनी बैंक शाखा में बात करेंगे और 1930 साइबर क्राइम हेल्पलाइन पर यह नंबर रिपोर्ट कर रहे हैं।"
+          : "Attention caller. We never share OTPs, PINs, or screen access over the phone. We are contacting our official bank branch directly and reporting this number to 1930.";
         whatToDo = [
           "DO NOT CLICK ANY LINK, do not download any .apk file, and never share any OTP or PIN.",
           "CLOSE THE MESSAGE AND CALL YOUR BANK'S OFFICIAL NUMBER printed on the back of your debit card or passbook.",
@@ -1197,6 +1243,9 @@
             : "Some warning signs were found. Pause and verify independently before taking any action.";
         hangUpScript =
           "\"I do not make decisions under pressure. I am disconnecting this call now to check with my family.\"";
+        aiScammerReply = isHindiMode
+          ? "सावधान। हम दबाव या जल्दबाजी में कोई पैसा ट्रांसफर नहीं करते। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर इसकी जांच कर रहे हैं।"
+          : "Attention caller. This call is being recorded and we will not transfer money or share details under pressure. We are disconnecting now and reporting this to 1930.";
         whatToDo = [
           "PAUSE AND HANG UP — never make quick financial decisions under fear or urgency.",
           "DO NOT SHARE OTPs, Aadhaar/PAN photos, screen access, or send money.",
@@ -1215,6 +1264,7 @@
       whatToDo,
       calmSummary,
       hangUpScript,
+      aiScammerReply,
     };
   }
 
@@ -1351,28 +1401,71 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 10. Optional Gemini 2.5 Flash REST API Analyzer (Text + Multimodal Image)
+  // 10. Vercel Backend Proxy (/api/analyze) + Optional Owner Gemini REST API
   // ---------------------------------------------------------------------------
+  async function analyzeViaVercelServer(text, imageObj, audioObj) {
+    if (
+      typeof window === "undefined" ||
+      !window.location ||
+      window.location.protocol === "file:"
+    ) {
+      throw new Error("Server proxy unavailable on file://");
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 18000);
+
+    try {
+      const response = await fetch(SERVER_ANALYZE_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          text: text || "",
+          image: imageObj
+            ? { mimeType: imageObj.mimeType, base64Data: imageObj.base64Data }
+            : null,
+          audio: audioObj
+            ? { mimeType: audioObj.mimeType, base64Data: audioObj.base64Data }
+            : null,
+          language: speechLangSelect ? speechLangSelect.value : "en-IN",
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server proxy HTTP ${response.status}`);
+      }
+
+      const parsed = await response.json();
+      return normalizeGeminiResult(parsed, text, imageObj);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   async function analyzeWithGemini(text, apiKey, imageObj) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 16000);
 
     const hasImage = Boolean(imageObj && imageObj.base64Data);
     const hasText = Boolean(text && text.trim().length > 0);
+    const isHindiMode = speechLangSelect && speechLangSelect.value === "hi-IN";
 
     const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants, forged CBI/ED/Court notices).
 
+Be careful NOT to flag normal benign messages (such as a real bank OTP SMS saying "Do not share OTP", or a normal courier delivery/KYC mention with no threats) as scams.
 ${hasImage ? "An image (screenshot / notice / message) is attached. Inspect every visual detail in the image carefully for fake police warrants, forged CBI/ED/Mumbai Police letterheads, fake stamps/signatures, phishing URLs/QR codes, courier/drugs claims, or bank KYC freeze scams." : ""}
 Analyze the provided ${hasImage && hasText ? "image and text" : hasImage ? "image" : "call transcript or message"} and return ONLY valid JSON with these exact keys:
 {
   "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
   "riskScore": number (0 to 100),
   "scamType": string (concise scam category or "Safe / Normal Message"),
-  "tactics": string[] (1 to 5 clear tags such as "Fake Authority", "Fake Warrant / Notice", "Artificial Urgency", "Isolation Tactic", "Fear & Intimidation", "Financial Trap", "Fake KYC Panic", "Data / OTP Harvesting", or "None"),
-  "matchedRedFlags": string[] (exact short suspicious phrases seen in the text or image, empty array if safe),
+  "tactics": string[] (1 to 5 clear tags such as "Fake Authority", "Fake Warrant / Notice", "Artificial Urgency", "Isolation Tactic", "Fear & Intimidation", "Financial Trap", "Fake KYC Panic", "Data / OTP Harvesting", or "No Scam Tactics Detected"),
+  "matchedRedFlags": string[] (exact short suspicious phrases seen in the text or image, empty array if SAFE),
   "extractedSnippet": string (short plain-text summary or key text read from the image/text for evidence logging),
   "calmSummary": string (1-2 calm, reassuring plain-English sentences for an elderly user),
   "hangUpScript": string (one short bold quoted sentence the victim can say before hanging up, e.g. "\\"I am disconnecting this call right now and will verify directly at my nearest police station.\\"", or empty string if SAFE),
+  "aiScammerReply": string (2 short, firm, authoritative sentences the AI itself can speak aloud on speakerphone to answer the scammer if the victim freezes, warning that the call is recorded and being reported to 1930; empty string if SAFE. ${isHindiMode ? "Write in clear Hindi (Devanagari)." : "Write in clear Indian English."}),
   "realityCheck": string (1-2 bold factual sentences debunking the specific scam claim, e.g. "Indian Police & CBI NEVER conduct 'Digital Arrest' over video calls or send arrest warrants on WhatsApp."),
   "whatToDo": string[] (exactly 3 short, direct, reassuring action steps in plain language)
 }
@@ -1481,6 +1574,10 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
         riskLevel === "SAFE"
           ? ""
           : String(parsed.hangUpScript || localBackup.hangUpScript),
+      aiScammerReply:
+        riskLevel === "SAFE"
+          ? ""
+          : String(parsed.aiScammerReply || localBackup.aiScammerReply),
       realityCheck: String(parsed.realityCheck || localBackup.realityCheck),
       whatToDo,
     };
@@ -1514,6 +1611,8 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       calmSummary: `${reminderPrefix} Treat any arrest warrant, CBI/ED/Court letter, or bank KYC screenshot received on WhatsApp/SMS with extreme caution (${fileName}).`,
       hangUpScript:
         "\"I never act on warrants or notices sent over WhatsApp. I will verify this directly at my nearest police station or official bank branch.\"",
+      aiScammerReply:
+        "Attention caller. We never act on warrants or notices sent on WhatsApp. We are verifying this directly with our local police station and reporting this number to 1930.",
       realityCheck:
         "Official Indian Police, CBI, ED, and Courts NEVER send arrest warrants, FIRs, or 'Digital Arrest' notices on WhatsApp, and never ask you to transfer money online.",
       whatToDo: [
@@ -1551,6 +1650,33 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       : `[Uploaded Screenshot / Notice: ${imageSnapshot.fileName}]`;
 
     try {
+      // 1) Try Vercel serverless Gemini proxy first (uses GEMINI_API_KEY env var safely on server)
+      let triedAiFailed = false;
+      try {
+        const serverResult = await analyzeViaVercelServer(trimmed, imageSnapshot, null);
+        if (currentId !== activeAnalysisId) return;
+        const finalDisplayText =
+          trimmed ||
+          (serverResult.extractedSnippet
+            ? `[Screenshot: ${imageSnapshot.fileName}] ${serverResult.extractedSnippet}`
+            : displayTranscript);
+        renderAnalysisResult(
+          serverResult,
+          finalDisplayText,
+          imageSnapshot
+            ? "CalmShield AI Vision (Gemini 2.5 Flash)"
+            : "CalmShield AI (Gemini 2.5 Flash)",
+          serverResult.riskLevel === "HIGH RISK SCAM",
+          imageSnapshot
+        );
+        saveCheckToHistory(serverResult, finalDisplayText);
+        scrollToResult();
+        return;
+      } catch (_serverErr) {
+        // Silently fall through to owner localStorage key or offline engine
+      }
+
+      // 2) Try optional owner localStorage Gemini key if set
       if (apiKey) {
         try {
           const aiResult = await analyzeWithGemini(trimmed, apiKey, imageSnapshot);
@@ -1573,32 +1699,23 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
           scrollToResult();
           return;
         } catch (err) {
+          triedAiFailed = true;
           console.warn("CalmShield Gemini API fallback triggered:", err);
           if (currentId !== activeAnalysisId) return;
-          const fallbackResult = imageSnapshot
-            ? analyzeImageFallback(trimmed, imageSnapshot, true)
-            : analyzeLocally(trimmed);
-          renderAnalysisResult(
-            fallbackResult,
-            displayTranscript,
-            "Instant Offline Shield (Gemini unavailable — fallback active)",
-            fallbackResult.riskLevel === "HIGH RISK SCAM",
-            imageSnapshot
-          );
-          saveCheckToHistory(fallbackResult, displayTranscript);
-          scrollToResult();
-          return;
         }
       }
 
+      // 3) Instant Offline Shield fallback
       const localResult = imageSnapshot
-        ? analyzeImageFallback(trimmed, imageSnapshot, false)
+        ? analyzeImageFallback(trimmed, imageSnapshot, triedAiFailed)
         : analyzeLocally(trimmed);
       if (currentId !== activeAnalysisId) return;
       renderAnalysisResult(
         localResult,
         displayTranscript,
-        imageSnapshot
+        triedAiFailed
+          ? "Instant Offline Shield (Gemini unavailable — fallback active)"
+          : imageSnapshot
           ? "Instant Offline Verification Guide"
           : "Instant Offline Shield (Local Analyzer)",
         localResult.riskLevel === "HIGH RISK SCAM",
@@ -1628,16 +1745,50 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
 
   async function runAudioAnalysisWithGemini(base64Audio, mimeType) {
     const apiKey = getStoredApiKey();
-    if (!apiKey) return;
-
     const currentId = ++activeAnalysisId;
     setAnalyzingState(true, false);
     showMicStatus("Transcribing recorded call audio...", "info", false);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    try {
+      // 1) Try Vercel backend proxy first
+      try {
+        const serverAudioResult = await analyzeViaVercelServer("", null, {
+          base64Data: base64Audio,
+          mimeType,
+        });
+        if (currentId !== activeAnalysisId) return;
+        const transcriptText = String(serverAudioResult.extractedSnippet || "").trim();
+        if (transcriptText) {
+          scamInputText.value = transcriptText;
+          committedTranscript = transcriptText;
+        }
+        showMicStatus("Voice recording checked.", "info", false);
+        renderAnalysisResult(
+          serverAudioResult,
+          transcriptText || "[Recorded Call Audio]",
+          "CalmShield AI Audio (Gemini 2.5 Flash)",
+          serverAudioResult.riskLevel === "HIGH RISK SCAM"
+        );
+        saveCheckToHistory(serverAudioResult, transcriptText || "[Recorded Call Audio]");
+        scrollToResult();
+        return;
+      } catch (_serverErr) {
+        // fall through to optional owner localStorage key
+      }
 
-    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents identify scams. Listen to this recorded phone call audio, transcribe what the speaker said in extractedSnippet, and return ONLY valid JSON with:
+      if (!apiKey) {
+        showMicStatus(
+          "Could not transcribe audio clip automatically. Please use Google Chrome live mic or paste the message below.",
+          "warn",
+          false
+        );
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+      const prompt = `You are CalmShield, a protective AI helping elderly Indian parents identify scams. Listen to this recorded phone call audio, transcribe what the speaker said in extractedSnippet, and return ONLY valid JSON with:
 {
   "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
   "riskScore": number (0 to 100),
@@ -1647,74 +1798,78 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
   "extractedSnippet": string (full clear transcript of the audio),
   "calmSummary": string,
   "hangUpScript": string,
+  "aiScammerReply": string,
   "realityCheck": string,
   "whatToDo": string[] (3 items)
 }`;
 
-    try {
-      const response = await fetch(
-        `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  {
-                    inlineData: {
-                      mimeType: mimeType.split(";")[0] || "audio/webm",
-                      data: base64Audio,
+      try {
+        const response = await fetch(
+          `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    {
+                      inlineData: {
+                        mimeType: mimeType.split(";")[0] || "audio/webm",
+                        data: base64Audio,
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: "application/json",
               },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-            },
-          }),
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(`Gemini Audio HTTP ${response.status}`);
         }
-      );
 
-      if (!response.ok) {
-        throw new Error(`Gemini Audio HTTP ${response.status}`);
+        const data = await response.json();
+        const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawContent) {
+          throw new Error("Empty Gemini audio response");
+        }
+
+        const cleanedJson = rawContent
+          .replace(/^```json\s*/i, "")
+          .replace(/^```\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+
+        const parsed = JSON.parse(cleanedJson);
+        const transcriptText = String(parsed.extractedSnippet || "").trim();
+        const normalized = normalizeGeminiResult(parsed, transcriptText);
+        if (currentId !== activeAnalysisId) return;
+
+        if (transcriptText) {
+          scamInputText.value = transcriptText;
+          committedTranscript = transcriptText;
+        }
+
+        showMicStatus("Voice recording checked.", "info", false);
+        renderAnalysisResult(
+          normalized,
+          transcriptText || "[Recorded Call Audio]",
+          "Gemini 2.5 Flash Audio + Local Shield",
+          normalized.riskLevel === "HIGH RISK SCAM"
+        );
+        saveCheckToHistory(normalized, transcriptText || "[Recorded Call Audio]");
+        scrollToResult();
+      } finally {
+        clearTimeout(timeoutId);
       }
-
-      const data = await response.json();
-      const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawContent) {
-        throw new Error("Empty Gemini audio response");
-      }
-
-      const cleanedJson = rawContent
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-
-      const parsed = JSON.parse(cleanedJson);
-      const transcriptText = String(parsed.extractedSnippet || "").trim();
-      const normalized = normalizeGeminiResult(parsed, transcriptText);
-      if (currentId !== activeAnalysisId) return;
-
-      if (transcriptText) {
-        scamInputText.value = transcriptText;
-        committedTranscript = transcriptText;
-      }
-
-      showMicStatus("Voice recording checked.", "info", false);
-      renderAnalysisResult(
-        normalized,
-        transcriptText || "[Recorded Call Audio]",
-        "Gemini 2.5 Flash Audio + Local Shield",
-        normalized.riskLevel === "HIGH RISK SCAM"
-      );
-      saveCheckToHistory(normalized, transcriptText || "[Recorded Call Audio]");
-      scrollToResult();
     } catch (_err) {
       showMicStatus(
         "Could not transcribe audio clip. Please try Google Chrome live mic or paste the message below.",
@@ -1722,7 +1877,6 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
         false
       );
     } finally {
-      clearTimeout(timeoutId);
       if (currentId === activeAnalysisId) {
         setAnalyzingState(false, false);
       }
@@ -1809,13 +1963,24 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       matchedPhrasesContainer.textContent = "";
     }
 
-    // 3) "Say This & Hang Up" Script Box
+    // 3) "Say This & Hang Up" Script Box + Hands-Free AI Speaker Defense
+    currentAiScammerReply = result.aiScammerReply || "";
     if (result.riskLevel !== "SAFE" && result.hangUpScript) {
       hangUpScriptBox.classList.remove("hidden");
       hangUpScriptText.textContent = result.hangUpScript;
+      if (currentAiScammerReply) {
+        aiSpeakBackBtn.classList.remove("hidden");
+        aiReplyStatusText.classList.remove("hidden");
+        aiReplyStatusText.textContent = `AI Ready to Answer Scammer: "${currentAiScammerReply}"`;
+      } else {
+        aiSpeakBackBtn.classList.add("hidden");
+        aiReplyStatusText.classList.add("hidden");
+      }
     } else {
       hangUpScriptBox.classList.add("hidden");
       hangUpScriptText.textContent = "";
+      aiReplyStatusText.classList.add("hidden");
+      aiReplyStatusText.textContent = "";
     }
 
     // 4) 3-Step "What To Do RIGHT NOW" Checklist
@@ -1877,27 +2042,40 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     updateVoiceButtonLabels();
 
     if (autoSpeakHighRisk && result.riskLevel === "HIGH RISK SCAM") {
+      pendingAutoScammerReply = Boolean(
+        autoReplyToggle && autoReplyToggle.checked && currentAiScammerReply
+      );
       speakText(currentVoiceAlertText, "alert");
+    } else {
+      pendingAutoScammerReply = false;
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 13. Calm Voice Alert & Text-to-Speech (Web Speech Synthesis API)
+  // 13. Calm Voice Alert, Hands-Free Scammer Reply & Text-to-Speech
   // ---------------------------------------------------------------------------
   function updateVoiceButtonLabels() {
     if (activeSpeechMode === "alert") {
       voiceAlertBtnLabel.textContent = "Mute Voice Alert";
       speakResultLabel.textContent = "Read 3 Steps Aloud";
+      aiSpeakBackLabel.textContent = "If You Freeze — Let AI Answer the Scammer";
     } else if (activeSpeechMode === "steps") {
       voiceAlertBtnLabel.textContent = "Mute / Replay Voice Alert";
       speakResultLabel.textContent = "Mute 3 Steps";
+      aiSpeakBackLabel.textContent = "If You Freeze — Let AI Answer the Scammer";
+    } else if (activeSpeechMode === "scammer_reply") {
+      voiceAlertBtnLabel.textContent = "Mute / Replay Voice Alert";
+      speakResultLabel.textContent = "Read 3 Steps Aloud";
+      aiSpeakBackLabel.textContent = "AI Speaking to Scammer... Tap to Stop";
     } else {
       voiceAlertBtnLabel.textContent = "Mute / Replay Voice Alert";
       speakResultLabel.textContent = "Read 3 Steps Aloud";
+      aiSpeakBackLabel.textContent = "If You Freeze — Let AI Answer the Scammer";
     }
   }
 
   function stopSpeaking() {
+    pendingAutoScammerReply = false;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -1905,24 +2083,45 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     updateVoiceButtonLabels();
   }
 
-  function speakText(text, mode) {
+  function speakAiReplyToScammer() {
+    if (!currentAiScammerReply) return;
+    // Pause live mic so it doesn't transcribe the AI's own voice from the speaker
+    if (isListening) {
+      stopMicListening(false, true);
+      showMicStatus("AI is speaking back to the scammer on speaker...", "info", false);
+    }
+    if (aiReplyStatusText) {
+      aiReplyStatusText.classList.remove("hidden");
+      aiReplyStatusText.textContent = `Speaking to Scammer Now: "${currentAiScammerReply}"`;
+    }
+    const replyLang = /[\u0900-\u097F]/.test(currentAiScammerReply) ? "hi-IN" : "en-IN";
+    speakText(currentAiScammerReply, "scammer_reply", replyLang);
+  }
+
+  function speakText(text, mode, langOverride) {
     if (!("speechSynthesis" in window) || !text) {
       return;
     }
 
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-IN";
-    utterance.rate = 0.92;
+    utterance.lang = langOverride || "en-IN";
+    utterance.rate = mode === "scammer_reply" ? 0.96 : 0.92;
     utterance.pitch = 1.0;
 
     utterance.onend = () => {
+      const shouldChainReply = mode === "alert" && pendingAutoScammerReply;
+      pendingAutoScammerReply = false;
       if (activeSpeechMode === mode) {
         activeSpeechMode = null;
         updateVoiceButtonLabels();
       }
+      if (shouldChainReply) {
+        speakAiReplyToScammer();
+      }
     };
     utterance.onerror = () => {
+      pendingAutoScammerReply = false;
       activeSpeechMode = null;
       updateVoiceButtonLabels();
     };
@@ -1936,6 +2135,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     if (activeSpeechMode === "alert") {
       stopSpeaking();
     } else {
+      pendingAutoScammerReply = false;
       speakText(currentVoiceAlertText, "alert");
     }
   });
@@ -1944,7 +2144,17 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     if (activeSpeechMode === "steps") {
       stopSpeaking();
     } else {
+      pendingAutoScammerReply = false;
       speakText(currentStepsSpokenText, "steps");
+    }
+  });
+
+  aiSpeakBackBtn.addEventListener("click", () => {
+    if (activeSpeechMode === "scammer_reply") {
+      stopSpeaking();
+    } else {
+      pendingAutoScammerReply = false;
+      speakAiReplyToScammer();
     }
   });
 
@@ -2253,5 +2463,6 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
   initSeniorMode();
   updateApiStatusUI();
   initOwnerSettingsAccess();
+  detectServerAiAvailability();
   renderHistory();
 })();
