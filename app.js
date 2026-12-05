@@ -10,6 +10,9 @@
   const STORAGE_KEY_API = "calmshield_gemini_api_key";
   const STORAGE_KEY_SENIOR_MODE = "calmshield_senior_mode";
   const STORAGE_KEY_HISTORY = "calmshield_history";
+  const STORAGE_KEY_GUARDIAN_PHONE = "calmshield_guardian_phone";
+  const STORAGE_KEY_SAFE_WORD = "calmshield_family_safeword";
+  const STORAGE_KEY_UI_LANG = "calmshield_ui_lang";
   const MAX_HISTORY_ITEMS = 5;
   const SERVER_ANALYZE_ENDPOINT = "/api/analyze";
   const GEMINI_ENDPOINT =
@@ -17,6 +20,19 @@
 
   const HIGH_RISK_VOICE_ALERT =
     "Stop. This is a scam. Indian police never conduct digital arrests over video calls. Hang up immediately and do not transfer any money.";
+  const HIGH_RISK_VOICE_ALERT_HI =
+    "रुकिए। यह एक स्कैम है। भारतीय पुलिस वीडियो कॉल पर कोई डिजिटल अरेस्ट नहीं करती। अभी फोन काट दें और कोई पैसा न भेजें।";
+
+  const SAFE_WORD_POOL = [
+    "MANGO-47",
+    "LOTUS-82",
+    "TIGER-19",
+    "DIWALI-55",
+    "GANGA-23",
+    "PEACOCK-64",
+    "TULSI-91",
+    "SURYA-38",
+  ];
 
   // ---------------------------------------------------------------------------
   // 1. One-Click Demo Scenarios
@@ -324,8 +340,24 @@
   // 3. DOM Elements
   // ---------------------------------------------------------------------------
   const brandLogoTrigger = document.getElementById("brandLogoTrigger");
+  const uiLangToggle = document.getElementById("uiLangToggle");
+  const uiLangLabel = document.getElementById("uiLangLabel");
   const seniorModeToggle = document.getElementById("seniorModeToggle");
   const seniorModeLabel = document.getElementById("seniorModeLabel");
+
+  const bannerTitle = document.getElementById("bannerTitle");
+  const bannerSubtitle = document.getElementById("bannerSubtitle");
+  const demoHeading = document.getElementById("demoHeading");
+  const inputHeading = document.getElementById("inputHeading");
+
+  const guardianToggleBtn = document.getElementById("guardianToggleBtn");
+  const guardianPanel = document.getElementById("guardianPanel");
+  const guardianSummaryLine = document.getElementById("guardianSummaryLine");
+  const guardianStatusBadge = document.getElementById("guardianStatusBadge");
+  const guardianPhoneInput = document.getElementById("guardianPhoneInput");
+  const safeWordInput = document.getElementById("safeWordInput");
+  const generateSafeWordBtn = document.getElementById("generateSafeWordBtn");
+  const saveGuardianBtn = document.getElementById("saveGuardianBtn");
 
   const apiSettingsPanel = document.getElementById("apiSettingsPanel");
   const geminiApiKeyInput = document.getElementById("geminiApiKeyInput");
@@ -372,16 +404,42 @@
   const redFlagCountBadge = document.getElementById("redFlagCountBadge");
   const highlightedTranscriptBox = document.getElementById("highlightedTranscriptBox");
 
+  const tacticsHeading = document.getElementById("tacticsHeading");
   const tacticsBadgesContainer = document.getElementById("tacticsBadgesContainer");
   const matchedPhrasesContainer = document.getElementById("matchedPhrasesContainer");
+
+  const manipulationBox = document.getElementById("manipulationBox");
+  const manipulationHeading = document.getElementById("manipulationHeading");
+  const authMetricTitle = document.getElementById("authMetricTitle");
+  const isoMetricTitle = document.getElementById("isoMetricTitle");
+  const urgMetricTitle = document.getElementById("urgMetricTitle");
+  const authScoreLabel = document.getElementById("authScoreLabel");
+  const isoScoreLabel = document.getElementById("isoScoreLabel");
+  const urgScoreLabel = document.getElementById("urgScoreLabel");
+  const authMeterBar = document.getElementById("authMeterBar");
+  const isoMeterBar = document.getElementById("isoMeterBar");
+  const urgMeterBar = document.getElementById("urgMeterBar");
+
+  const artifactAlertBox = document.getElementById("artifactAlertBox");
+  const artifactAlertList = document.getElementById("artifactAlertList");
+
   const hangUpScriptBox = document.getElementById("hangUpScriptBox");
+  const hangUpHeading = document.getElementById("hangUpHeading");
   const hangUpScriptText = document.getElementById("hangUpScriptText");
   const aiSpeakBackBtn = document.getElementById("aiSpeakBackBtn");
   const aiSpeakBackLabel = document.getElementById("aiSpeakBackLabel");
   const aiReplyStatusText = document.getElementById("aiReplyStatusText");
+  const realityCheckHeading = document.getElementById("realityCheckHeading");
   const realityCheckText = document.getElementById("realityCheckText");
+  const safeWordTipBox = document.getElementById("safeWordTipBox");
+  const whatToDoHeading = document.getElementById("whatToDoHeading");
   const actionChecklist = document.getElementById("actionChecklist");
+  const helpHeading = document.getElementById("helpHeading");
+  const call1930Label = document.getElementById("call1930Label");
   const whatsappAlertBtn = document.getElementById("whatsappAlertBtn");
+  const whatsappAlertLabel = document.getElementById("whatsappAlertLabel");
+  const callFamilyBtn = document.getElementById("callFamilyBtn");
+  const callFamilyLabel = document.getElementById("callFamilyLabel");
   const copyReportBtn = document.getElementById("copyReportBtn");
 
   const historyToggleBtn = document.getElementById("historyToggleBtn");
@@ -409,6 +467,7 @@
   let currentAiScammerReply = "";
   let pendingAutoScammerReply = false;
   let serverAiConfigured = false;
+  let currentUiLang = "en";
   let activeSpeechMode = null; // "alert" | "steps" | "scammer_reply" | null
   let activeAnalysisId = 0;
 
@@ -476,6 +535,178 @@
       applySeniorMode(false);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // 5B. Bilingual UI Language Toggle (English / हिन्दी)
+  // ---------------------------------------------------------------------------
+  function applyUiLanguage(lang) {
+    currentUiLang = lang === "hi" ? "hi" : "en";
+    const isHi = currentUiLang === "hi";
+    uiLangToggle.setAttribute("aria-pressed", String(isHi));
+
+    if (isHi) {
+      uiLangToggle.classList.remove("bg-slate-800", "border-slate-500", "text-white");
+      uiLangToggle.classList.add("bg-emerald-400", "border-emerald-200", "text-slate-950");
+      uiLangLabel.textContent = "English";
+      bannerTitle.textContent = "गहरी सांस लें। आप यहाँ सुरक्षित हैं।";
+      bannerSubtitle.textContent =
+        "स्कैमर आपको डराकर जल्दबाज़ी में पैसे या OTP लेने की कोशिश करते हैं। कुछ भी करने से पहले फोन स्पीकर पर रखें या मैसेज नीचे पेस्ट करें।";
+      demoHeading.textContent = "लाइव डेमो आज़माएं";
+      inputHeading.textContent = "कॉल सुनें या मैसेज पेस्ट करें";
+      analyzeBtnText.textContent = "जांचें — क्या यह स्कैम है?";
+      manipulationHeading.textContent = "मानसिक दबाव विश्लेषण (Manipulation Breakdown)";
+      authMetricTitle.textContent = "डर और नकली पुलिस/बैंक दबाव";
+      isoMetricTitle.textContent = "अकेला करने और छुपाने की चाल";
+      urgMetricTitle.textContent = "जल्दबाज़ी और पैसा / OTP मांग";
+      tacticsHeading.textContent = "पकड़े गए स्कैम के तरीके";
+      hangUpHeading.textContent = "यह बोलकर फोन काटें";
+      realityCheckHeading.textContent = "असली सच (Reality Check)";
+      whatToDoHeading.textContent = "अभी तुरंत क्या करें";
+      helpHeading.textContent = "तुरंत मदद लें";
+      call1930Label.textContent = "1930 पर कॉल करें (साइबर हेल्पलाइन)";
+      whatsappAlertLabel.textContent = "परिवार को WhatsApp अलर्ट भेजें";
+      callFamilyLabel.textContent = "परिवार के सदस्य को कॉल करें";
+    } else {
+      uiLangToggle.classList.remove("bg-emerald-400", "border-emerald-200", "text-slate-950");
+      uiLangToggle.classList.add("bg-slate-800", "border-slate-500", "text-white");
+      uiLangLabel.textContent = "हिन्दी में देखें";
+      bannerTitle.textContent = "Take a deep breath. You are safe here.";
+      bannerSubtitle.textContent =
+        "Scammers try to scare you into acting fast. Put the phone on speaker or paste the message below before sharing any OTP or money.";
+      demoHeading.textContent = "Try Live Demo";
+      inputHeading.textContent = "Listen to a Call or Paste a Message";
+      analyzeBtnText.textContent = "Check If This Is a Scam";
+      manipulationHeading.textContent = "Psychological Manipulation Breakdown";
+      authMetricTitle.textContent = "Fear & Fake Authority Pressure";
+      isoMetricTitle.textContent = "Secrecy & Isolation Trap";
+      urgMetricTitle.textContent = "Urgency & Money / OTP Push";
+      tacticsHeading.textContent = "Scam Tactics Detected";
+      hangUpHeading.textContent = "Say This & Hang Up";
+      realityCheckHeading.textContent = "Reality Check";
+      whatToDoHeading.textContent = "What To Do RIGHT NOW";
+      helpHeading.textContent = "Get Immediate Help";
+      call1930Label.textContent = "Call 1930 (Cybercrime Helpline)";
+      whatsappAlertLabel.textContent = "Alert Family on WhatsApp";
+      callFamilyLabel.textContent = "Call Trusted Family Member";
+    }
+  }
+
+  uiLangToggle.addEventListener("click", () => {
+    const nextLang = currentUiLang === "hi" ? "en" : "hi";
+    applyUiLanguage(nextLang);
+    try {
+      localStorage.setItem(STORAGE_KEY_UI_LANG, nextLang);
+    } catch (_err) {
+      // ignore storage errors
+    }
+    if (!resultSection.classList.contains("hidden") && scamInputText.value.trim()) {
+      runFullAnalysis(scamInputText.value);
+    }
+  });
+
+  function initUiLanguage() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_UI_LANG);
+      applyUiLanguage(saved === "hi" ? "hi" : "en");
+    } catch (_err) {
+      applyUiLanguage("en");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5C. Family Guardian SOS & Anti-Deepfake Safe-Word
+  // ---------------------------------------------------------------------------
+  function sanitizeIndianPhone(raw) {
+    const digits = String(raw || "").replace(/\D/g, "");
+    if (digits.length === 12 && digits.startsWith("91")) {
+      return digits.slice(2);
+    }
+    if (digits.length === 11 && digits.startsWith("0")) {
+      return digits.slice(1);
+    }
+    return digits.length === 10 ? digits : "";
+  }
+
+  function getGuardianPhone() {
+    try {
+      return sanitizeIndianPhone(localStorage.getItem(STORAGE_KEY_GUARDIAN_PHONE) || "");
+    } catch (_err) {
+      return "";
+    }
+  }
+
+  function getFamilySafeWord() {
+    try {
+      return (localStorage.getItem(STORAGE_KEY_SAFE_WORD) || "").trim().toUpperCase();
+    } catch (_err) {
+      return "";
+    }
+  }
+
+  function updateGuardianUI() {
+    const phone = getGuardianPhone();
+    const safeWord = getFamilySafeWord();
+
+    guardianPhoneInput.value = phone;
+    safeWordInput.value = safeWord;
+
+    if (phone || safeWord) {
+      guardianStatusBadge.textContent = "Active";
+      guardianStatusBadge.className =
+        "text-sm font-bold px-3 py-1 rounded-full bg-emerald-700 text-white border border-emerald-800";
+      const parts = [];
+      if (phone) parts.push(`WhatsApp SOS: +91 ${phone}`);
+      if (safeWord) parts.push(`Safe-Word: ${safeWord}`);
+      guardianSummaryLine.textContent = parts.join(" • ");
+    } else {
+      guardianStatusBadge.textContent = "Setup";
+      guardianStatusBadge.className =
+        "text-sm font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300";
+      guardianSummaryLine.textContent =
+        "Set a trusted family WhatsApp number & secret code word to beat AI voice clones.";
+    }
+  }
+
+  guardianToggleBtn.addEventListener("click", () => {
+    const isHidden = guardianPanel.classList.contains("hidden");
+    guardianPanel.classList.toggle("hidden", !isHidden);
+    guardianToggleBtn.setAttribute("aria-expanded", String(isHidden));
+  });
+
+  generateSafeWordBtn.addEventListener("click", () => {
+    const pick = SAFE_WORD_POOL[Math.floor(Math.random() * SAFE_WORD_POOL.length)];
+    safeWordInput.value = pick;
+  });
+
+  saveGuardianBtn.addEventListener("click", () => {
+    const cleanPhone = sanitizeIndianPhone(guardianPhoneInput.value);
+    const cleanSafeWord = safeWordInput.value.trim().toUpperCase();
+
+    if (guardianPhoneInput.value.trim() && !cleanPhone) {
+      showToast("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    try {
+      if (cleanPhone) {
+        localStorage.setItem(STORAGE_KEY_GUARDIAN_PHONE, cleanPhone);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_GUARDIAN_PHONE);
+      }
+      if (cleanSafeWord) {
+        localStorage.setItem(STORAGE_KEY_SAFE_WORD, cleanSafeWord);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_SAFE_WORD);
+      }
+    } catch (_err) {
+      // ignore storage errors
+    }
+
+    updateGuardianUI();
+    guardianPanel.classList.add("hidden");
+    guardianToggleBtn.setAttribute("aria-expanded", "false");
+    showToast("Family Shield saved on this device!");
+  });
 
   // ---------------------------------------------------------------------------
   // 6. Owner-Only API Key Settings (localStorage, hidden from normal users)
@@ -1055,6 +1286,23 @@
   // ---------------------------------------------------------------------------
   // 8. Rule-Based & Weighted Keyword Analyzer (Critical Offline Fallback)
   // ---------------------------------------------------------------------------
+  function detectSuspiciousArtifacts(rawText) {
+    const found = new Set();
+    const text = String(rawText || "");
+
+    const urlMatches = text.match(/\b(?:https?:\/\/|www\.|bit\.ly\/|tinyurl\.com\/)\S+/gi) || [];
+    urlMatches.forEach((u) => found.add(`Suspicious Link: ${u}`));
+
+    const apkMatches = text.match(/[\w.-]+\.apk\b/gi) || [];
+    apkMatches.forEach((a) => found.add(`Dangerous Android App (.apk): ${a}`));
+
+    const upiMatches =
+      text.match(/\b[\w.-]+@(?:ybl|okaxis|okicici|okhdfcbank|oksbi|paytm|upi|axl|ibl)\b/gi) || [];
+    upiMatches.forEach((id) => found.add(`Payment UPI ID: ${id}`));
+
+    return Array.from(found).slice(0, 6);
+  }
+
   function analyzeLocally(rawText) {
     const text = rawText.trim();
     const textWithoutSafeNegations = text
@@ -1132,6 +1380,36 @@
 
     const riskScore = Math.max(0, Math.min(100, Math.round(rawScore)));
 
+    // Compute 3-axis Psychological Manipulation Breakdown (0-100)
+    const authorityScore = Math.min(
+      100,
+      (matchedIds.has("digital_arrest_explicit") ? 55 : 0) +
+        (matchedIds.has("fake_authority") ? 45 : 0) +
+        (matchedIds.has("parcel_drugs_bait") ? 35 : 0) +
+        (matchedIds.has("kyc_freeze_panic") ? 35 : 0)
+    );
+    const isolationScore = Math.min(
+      100,
+      (matchedIds.has("isolation_tactic") ? 85 : 0) +
+        (matchedIds.has("digital_arrest_explicit") ? 15 : 0)
+    );
+    const urgencyScore = Math.min(
+      100,
+      (matchedIds.has("artificial_urgency") ? 35 : 0) +
+        (matchedIds.has("fear_intimidation") ? 35 : 0) +
+        (matchedIds.has("money_demand") ? 40 : 0) +
+        (matchedIds.has("rbi_safe_account") ? 50 : 0) +
+        (matchedIds.has("otp_and_phishing") ? 40 : 0)
+    );
+
+    const manipulationScores = {
+      authority: authorityScore,
+      isolation: isolationScore,
+      urgency: urgencyScore,
+    };
+
+    const suspiciousArtifacts = detectSuspiciousArtifacts(text);
+
     // Determine dominant scam type
     let dominantCategory = "general";
     let topCategoryScore = 0;
@@ -1161,96 +1439,152 @@
         ? ["No Scam Tactics Detected"]
         : Array.from(new Set(matchedRules.map((r) => r.tactic)));
 
-    let scamType = "No Scam Signals Found";
-    let realityCheck =
-      "No known scam patterns were detected in this message. Still, never share OTPs, PINs, or transfer money to strangers without checking directly.";
-    let calmSummary =
-      "This text looks normal and does not show the warning signs of an Indian phone or message scam.";
-    let hangUpScript = "";
-    let aiScammerReply = "";
-    let whatToDo = [
-      "Verify the sender if you do not recognize the number or contact name.",
-      "Never share your OTP, ATM PIN, CVV, or bank password with anyone.",
-      "If something still feels uneasy, call a trusted family member to double-check.",
-    ];
-
-    const isHindiMode =
+    const isHindiUi = currentUiLang === "hi";
+    const isHindiSpeech =
+      isHindiUi ||
       (speechLangSelect && speechLangSelect.value === "hi-IN") ||
       /[\u0900-\u097F]/.test(text);
 
+    let scamType = isHindiUi ? "कोई स्कैम संकेत नहीं मिला" : "No Scam Signals Found";
+    let realityCheck = isHindiUi
+      ? "इस संदेश में किसी भारतीय स्कैम का कोई पैटर्न नहीं मिला। फिर भी बिना जांचे किसी अनजान व्यक्ति को OTP, PIN या पैसे न दें।"
+      : "No known scam patterns were detected in this message. Still, never share OTPs, PINs, or transfer money to strangers without checking directly.";
+    let calmSummary = isHindiUi
+      ? "यह मैसेज सामान्य लग रहा है और इसमें किसी फोन या ऑनलाइन स्कैम के लक्षण नहीं हैं।"
+      : "This text looks normal and does not show the warning signs of an Indian phone or message scam.";
+    let hangUpScript = "";
+    let aiScammerReply = "";
+    let whatToDo = isHindiUi
+      ? [
+          "यदि नंबर अनजान है तो पहले व्यक्ति की पहचान की पुष्टि करें।",
+          "अपना OTP, ATM PIN, CVV या बैंक पासवर्ड कभी किसी के साथ साझा न करें।",
+          "अगर फिर भी मन में संदेह हो तो परिवार के किसी सदस्य से बात करके जांच लें।",
+        ]
+      : [
+          "Verify the sender if you do not recognize the number or contact name.",
+          "Never share your OTP, ATM PIN, CVV, or bank password with anyone.",
+          "If something still feels uneasy, call a trusted family member to double-check.",
+        ];
+
     if (riskLevel !== "SAFE") {
       if (dominantCategory === "digital_arrest") {
-        scamType = "Digital Arrest / Fake Police & CBI Scam";
-        realityCheck =
-          "Indian Police, CBI, ED, and Courts NEVER conduct 'Digital Arrest' over video calls, Skype, or WhatsApp, and there is NO such thing as an 'RBI Safe Account' for clearing your name.";
-        calmSummary =
-          riskLevel === "HIGH RISK SCAM"
-            ? "Stop immediately! This is a classic 'Digital Arrest' intimidation scam designed to panic you and steal your savings."
-            : "This has warning signs of a fake Police/CBI intimidation tactic. Do not panic or obey demands on the call.";
-        hangUpScript =
-          "\"I am disconnecting this call right now and will verify directly at my nearest police station.\"";
-        aiScammerReply = isHindiMode
+        scamType = isHindiUi
+          ? "डिजिटल अरेस्ट / नकली पुलिस और CBI स्कैम"
+          : "Digital Arrest / Fake Police & CBI Scam";
+        realityCheck = isHindiUi
+          ? "भारतीय पुलिस, CBI, ED और कोर्ट कभी भी वीडियो कॉल, Skype या WhatsApp पर 'डिजिटल अरेस्ट' नहीं करते और 'RBI सेफ अकाउंट' जैसा कोई खाता नहीं होता।"
+          : "Indian Police, CBI, ED, and Courts NEVER conduct 'Digital Arrest' over video calls, Skype, or WhatsApp, and there is NO such thing as an 'RBI Safe Account' for clearing your name.";
+        calmSummary = isHindiUi
+          ? riskLevel === "HIGH RISK SCAM"
+            ? "तुरंत रुकें! यह एक 'डिजिटल अरेस्ट' डराने वाला स्कैम है जो आपको घबराकर पैसे ठगने के लिए बनाया गया है।"
+            : "इसमें नकली पुलिस/CBI दबाव के संकेत हैं। बिल्कुल न घबराएं और कॉल पर कोई बात न मानें।"
+          : riskLevel === "HIGH RISK SCAM"
+          ? "Stop immediately! This is a classic 'Digital Arrest' intimidation scam designed to panic you and steal your savings."
+          : "This has warning signs of a fake Police/CBI intimidation tactic. Do not panic or obey demands on the call.";
+        hangUpScript = isHindiUi
+          ? "\"मैं अभी यह कॉल काट रहा हूँ और सीधे अपने नज़दीकी पुलिस स्टेशन जाकर जांच करूंगा।\""
+          : "\"I am disconnecting this call right now and will verify directly at my nearest police station.\"";
+        aiScammerReply = isHindiSpeech
           ? "सावधान। यह कॉल रिकॉर्ड की जा रही है। भारतीय पुलिस या सीबीआई वीडियो कॉल पर कोई डिजिटल अरेस्ट नहीं करती और कोई आरबीआई सेफ अकाउंट नहीं होता। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर आपकी शिकायत दर्ज कर रहे हैं।"
           : "Attention caller. This call is being recorded. Indian Police and CBI never conduct digital arrests over video calls and there is no RBI safe account. We are disconnecting now and reporting this number to the 1930 cybercrime helpline.";
-        whatToDo = [
-          "HANG UP THE CALL RIGHT NOW — do not stay on video or audio call, no matter how loudly they threaten you.",
-          "DO NOT TRANSFER ANY MONEY, share bank balances, or keep this secret from your family.",
-          "CALL A FAMILY MEMBER AND DIAL 1930 (National Cybercrime Helpline) immediately.",
-        ];
+        whatToDo = isHindiUi
+          ? [
+              "तुरंत फोन काट दें — चाहे वे कितना भी डराएं, वीडियो या ऑडियो कॉल पर न रुकें।",
+              "कोई भी पैसा ट्रांसफर न करें और न ही इसे परिवार से छुपाएं।",
+              "तुरंत परिवार को बताएं और 1930 (राष्ट्रीय साइबर हेल्पलाइन) पर कॉल करें।",
+            ]
+          : [
+              "HANG UP THE CALL RIGHT NOW — do not stay on video or audio call, no matter how loudly they threaten you.",
+              "DO NOT TRANSFER ANY MONEY, share bank balances, or keep this secret from your family.",
+              "CALL A FAMILY MEMBER AND DIAL 1930 (National Cybercrime Helpline) immediately.",
+            ];
       } else if (dominantCategory === "fedex_drugs") {
-        scamType = "FedEx / Courier Drugs & Customs Scam";
-        realityCheck =
-          "Courier companies like FedEx or DHL NEVER transfer your call directly to Police or Narcotics (NCB) on WhatsApp/Skype, and Customs NEVER asks for online bank transfers to avoid arrest.";
-        calmSummary =
-          riskLevel === "HIGH RISK SCAM"
-            ? "This is a fake courier & drugs scam! Scammers use your name or Aadhaar to terrify you into paying fake 'verification' money."
-            : "This looks like a suspicious courier or parcel scam hook. Genuine couriers do not threaten arrest over the phone.";
-        hangUpScript =
-          "\"I did not send any parcel. I am disconnecting this call right now and verifying directly with my nearest police station.\"";
-        aiScammerReply = isHindiMode
+        scamType = isHindiUi
+          ? "FedEx / कूरियर ड्रग्स और कस्टम स्कैम"
+          : "FedEx / Courier Drugs & Customs Scam";
+        realityCheck = isHindiUi
+          ? "FedEx या DHL जैसी कूरियर कंपनियां कभी भी आपका कॉल पुलिस या नारकोटिक्स (NCB) को ट्रांसफर नहीं करतीं और कस्टम कभी ऑनलाइन पैसे नहीं मांगता।"
+          : "Courier companies like FedEx or DHL NEVER transfer your call directly to Police or Narcotics (NCB) on WhatsApp/Skype, and Customs NEVER asks for online bank transfers to avoid arrest.";
+        calmSummary = isHindiUi
+          ? "यह नकली पार्सल और ड्रग्स का स्कैम है! ठग आपके नाम या आधार का डर दिखाकर 'वेरिफिकेशन' के पैसे वसूलते हैं।"
+          : riskLevel === "HIGH RISK SCAM"
+          ? "This is a fake courier & drugs scam! Scammers use your name or Aadhaar to terrify you into paying fake 'verification' money."
+          : "This looks like a suspicious courier or parcel scam hook. Genuine couriers do not threaten arrest over the phone.";
+        hangUpScript = isHindiUi
+          ? "\"मैंने कोई पार्सल नहीं भेजा है। मैं अभी कॉल काट रहा हूँ और पुलिस स्टेशन में खुद जांच करूंगा।\""
+          : "\"I did not send any parcel. I am disconnecting this call right now and verifying directly with my nearest police station.\"";
+        aiScammerReply = isHindiSpeech
           ? "सावधान। इस नंबर से कोई पार्सल नहीं भेजा गया है। कूरियर कंपनी कभी भी कॉल पुलिस या नारकोटिक्स को ट्रांसफर नहीं करती। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर रिपोर्ट कर रहे हैं।"
           : "Attention caller. No parcel was sent from this number. Courier companies never transfer calls to police or demand verification money. We are disconnecting now and reporting this number to 1930.";
-        whatToDo = [
-          "DISCONNECT THE CALL IMMEDIATELY and block the caller's number.",
-          "DO NOT PAY ANY FINE, deposit, or 'verification' money — nobody can arrest you for a random parcel.",
-          "TELL YOUR FAMILY RIGHT NOW and report the number at 1930 or cybercrime.gov.in.",
-        ];
+        whatToDo = isHindiUi
+          ? [
+              "तुरंत कॉल काटें और इस नंबर को ब्लॉक करें।",
+              "कोई जुर्माना या 'वेरिफिकेशन' पैसा न भेजें — किसी अनजान पार्सल से आपकी गिरफ्तारी नहीं हो सकती।",
+              "परिवार को तुरंत बताएं और 1930 या cybercrime.gov.in पर रिपोर्ट करें।",
+            ]
+          : [
+              "DISCONNECT THE CALL IMMEDIATELY and block the caller's number.",
+              "DO NOT PAY ANY FINE, deposit, or 'verification' money — nobody can arrest you for a random parcel.",
+              "TELL YOUR FAMILY RIGHT NOW and report the number at 1930 or cybercrime.gov.in.",
+            ];
       } else if (dominantCategory === "bank_kyc") {
-        scamType = "Bank KYC / Account Freeze & OTP Phishing";
-        realityCheck =
-          "Genuine Indian banks (SBI, HDFC, ICICI, Axis, etc.) NEVER ask you to click unknown SMS links, install .apk apps, share your screen, or reveal your OTP/PIN to prevent an account freeze.";
-        calmSummary =
-          riskLevel === "HIGH RISK SCAM"
-            ? "Danger! This is a phishing attempt trying to hijack your bank account or steal your OTP."
-            : "Be very careful — this message uses fake urgency about your bank or KYC to push you into clicking or sharing details.";
-        hangUpScript =
-          "\"I never share OTPs or click unknown links. I am hanging up now and calling my bank branch directly.\"";
-        aiScammerReply = isHindiMode
+        scamType = isHindiUi
+          ? "बैंक KYC / खाता फ्रीज और OTP फिशिंग स्कैम"
+          : "Bank KYC / Account Freeze & OTP Phishing";
+        realityCheck = isHindiUi
+          ? "असली भारतीय बैंक (SBI, HDFC, ICICI आदि) कभी भी SMS लिंक पर क्लिक करने, .apk ऐप डाउनलोड करने, स्क्रीन शेयर करने या OTP/PIN बताने को नहीं कहते।"
+          : "Genuine Indian banks (SBI, HDFC, ICICI, Axis, etc.) NEVER ask you to click unknown SMS links, install .apk apps, share your screen, or reveal your OTP/PIN to prevent an account freeze.";
+        calmSummary = isHindiUi
+          ? "खतरा! यह आपके बैंक खाते को हैक करने या OTP चुराने की फिशिंग चाल है।"
+          : riskLevel === "HIGH RISK SCAM"
+          ? "Danger! This is a phishing attempt trying to hijack your bank account or steal your OTP."
+          : "Be very careful — this message uses fake urgency about your bank or KYC to push you into clicking or sharing details.";
+        hangUpScript = isHindiUi
+          ? "\"मैं कभी OTP साझा नहीं करता और न अनजान लिंक खोलता हूँ। मैं सीधे अपनी बैंक शाखा से बात करूंगा।\""
+          : "\"I never share OTPs or click unknown links. I am hanging up now and calling my bank branch directly.\"";
+        aiScammerReply = isHindiSpeech
           ? "सावधान। हम फोन पर कभी ओटीपी, पिन या केवाईसी की जानकारी नहीं देते। हम सीधे अपनी बैंक शाखा में बात करेंगे और 1930 साइबर क्राइम हेल्पलाइन पर यह नंबर रिपोर्ट कर रहे हैं।"
           : "Attention caller. We never share OTPs, PINs, or screen access over the phone. We are contacting our official bank branch directly and reporting this number to 1930.";
-        whatToDo = [
-          "DO NOT CLICK ANY LINK, do not download any .apk file, and never share any OTP or PIN.",
-          "CLOSE THE MESSAGE AND CALL YOUR BANK'S OFFICIAL NUMBER printed on the back of your debit card or passbook.",
-          "IF YOU ALREADY CLICKED OR SHARED AN OTP, call 1930 immediately to freeze suspicious transfers.",
-        ];
+        whatToDo = isHindiUi
+          ? [
+              "किसी भी लिंक पर क्लिक न करें, .apk फाइल न डाउनलोड करें और OTP/PIN न बताएं।",
+              "मैसेज बंद करें और अपने डेबिट कार्ड या पासबुक पर लिखे बैंक के असली नंबर पर कॉल करें।",
+              "अगर गलती से OTP या लिंक खोल दिया है, तो तुरंत 1930 पर कॉल करके खाता सुरक्षित कराएं।",
+            ]
+          : [
+              "DO NOT CLICK ANY LINK, do not download any .apk file, and never share any OTP or PIN.",
+              "CLOSE THE MESSAGE AND CALL YOUR BANK'S OFFICIAL NUMBER printed on the back of your debit card or passbook.",
+              "IF YOU ALREADY CLICKED OR SHARED AN OTP, call 1930 immediately to freeze suspicious transfers.",
+            ];
       } else {
-        scamType = "Suspicious Financial / Pressure Scam";
-        realityCheck =
-          "Genuine government agencies and banks never pressure you with artificial deadlines, secrecy, or urgent money transfers over phone calls or WhatsApp.";
-        calmSummary =
-          riskLevel === "HIGH RISK SCAM"
-            ? "High risk of fraud detected. The caller or message is using pressure tactics to make you act without thinking."
-            : "Some warning signs were found. Pause and verify independently before taking any action.";
-        hangUpScript =
-          "\"I do not make decisions under pressure. I am disconnecting this call now to check with my family.\"";
-        aiScammerReply = isHindiMode
+        scamType = isHindiUi
+          ? "संदिग्ध दबाव और आर्थिक धोखाधड़ी"
+          : "Suspicious Financial / Pressure Scam";
+        realityCheck = isHindiUi
+          ? "कोई भी असली सरकारी विभाग या बैंक फोन/WhatsApp पर समय सीमा या डर दिखाकर तुरंत पैसे भेजने का दबाव नहीं डालता।"
+          : "Genuine government agencies and banks never pressure you with artificial deadlines, secrecy, or urgent money transfers over phone calls or WhatsApp.";
+        calmSummary = isHindiUi
+          ? "धोखाधड़ी का उच्च खतरा! कॉलर या मैसेज आपको डराकर जल्दबाज़ी में कदम उठवाना चाहता है।"
+          : riskLevel === "HIGH RISK SCAM"
+          ? "High risk of fraud detected. The caller or message is using pressure tactics to make you act without thinking."
+          : "Some warning signs were found. Pause and verify independently before taking any action.";
+        hangUpScript = isHindiUi
+          ? "\"मैं दबाव में कोई फैसला नहीं लेता। मैं अभी कॉल काटकर परिवार से बात करूंगा।\""
+          : "\"I do not make decisions under pressure. I am disconnecting this call now to check with my family.\"";
+        aiScammerReply = isHindiSpeech
           ? "सावधान। हम दबाव या जल्दबाजी में कोई पैसा ट्रांसफर नहीं करते। हम अभी कॉल काट रहे हैं और 1930 साइबर क्राइम हेल्पलाइन पर इसकी जांच कर रहे हैं।"
           : "Attention caller. This call is being recorded and we will not transfer money or share details under pressure. We are disconnecting now and reporting this to 1930.";
-        whatToDo = [
-          "PAUSE AND HANG UP — never make quick financial decisions under fear or urgency.",
-          "DO NOT SHARE OTPs, Aadhaar/PAN photos, screen access, or send money.",
-          "VERIFY WITH A TRUSTED FAMILY MEMBER or call 1930 if they threatened you.",
-        ];
+        whatToDo = isHindiUi
+          ? [
+              "रुकें और फोन काट दें — डर या जल्दबाज़ी में कोई आर्थिक फैसला न लें।",
+              "OTP, आधार/पैन फोटो, स्क्रीन शेयर या पैसा किसी को न दें।",
+              "परिवार के किसी सदस्य से पुष्टि करें या धमकी मिलने पर 1930 पर कॉल करें।",
+            ]
+          : [
+              "PAUSE AND HANG UP — never make quick financial decisions under fear or urgency.",
+              "DO NOT SHARE OTPs, Aadhaar/PAN photos, screen access, or send money.",
+              "VERIFY WITH A TRUSTED FAMILY MEMBER or call 1930 if they threatened you.",
+            ];
       }
     }
 
@@ -1258,7 +1592,9 @@
       riskLevel,
       riskScore,
       scamType,
-      tactics,
+      tactics: isHindiUi && riskLevel === "SAFE" ? ["कोई स्कैम तरीका नहीं मिला"] : tactics,
+      manipulationScores,
+      suspiciousArtifacts,
       matchedRedFlags: riskLevel === "SAFE" ? [] : Array.from(matchedPhrases),
       realityCheck,
       whatToDo,
@@ -1429,6 +1765,7 @@
             ? { mimeType: audioObj.mimeType, base64Data: audioObj.base64Data }
             : null,
           language: speechLangSelect ? speechLangSelect.value : "en-IN",
+          uiLanguage: currentUiLang,
         }),
       });
 
@@ -1562,11 +1899,31 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
         ? parsed.whatToDo.map(String).slice(0, 3)
         : localBackup.whatToDo;
 
+    const manipulationScores = {
+      authority: Number.isFinite(Number(parsed?.manipulationScores?.authority))
+        ? Math.max(0, Math.min(100, Math.round(Number(parsed.manipulationScores.authority))))
+        : localBackup.manipulationScores.authority,
+      isolation: Number.isFinite(Number(parsed?.manipulationScores?.isolation))
+        ? Math.max(0, Math.min(100, Math.round(Number(parsed.manipulationScores.isolation))))
+        : localBackup.manipulationScores.isolation,
+      urgency: Number.isFinite(Number(parsed?.manipulationScores?.urgency))
+        ? Math.max(0, Math.min(100, Math.round(Number(parsed.manipulationScores.urgency))))
+        : localBackup.manipulationScores.urgency,
+    };
+
+    const localArtifacts = hasText ? detectSuspiciousArtifacts(originalText) : [];
+    const aiArtifacts = Array.isArray(parsed.suspiciousArtifacts)
+      ? parsed.suspiciousArtifacts.map(String).filter(Boolean)
+      : [];
+    const suspiciousArtifacts = Array.from(new Set([...localArtifacts, ...aiArtifacts])).slice(0, 6);
+
     return {
       riskLevel,
       riskScore,
       scamType: String(parsed.scamType || localBackup.scamType),
       tactics,
+      manipulationScores,
+      suspiciousArtifacts,
       matchedRedFlags,
       extractedSnippet: parsed.extractedSnippet ? String(parsed.extractedSnippet) : "",
       calmSummary: String(parsed.calmSummary || localBackup.calmSummary),
@@ -1607,6 +1964,10 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       riskScore: textResult ? Math.max(55, textResult.riskScore) : 55,
       scamType: "Screenshot / Notice Verification Needed",
       tactics: combinedTactics,
+      manipulationScores: textResult
+        ? textResult.manipulationScores
+        : { authority: 60, isolation: 20, urgency: 50 },
+      suspiciousArtifacts: textResult ? textResult.suspiciousArtifacts : [],
       matchedRedFlags: combinedFlags,
       calmSummary: `${reminderPrefix} Treat any arrest warrant, CBI/ED/Court letter, or bank KYC screenshot received on WhatsApp/SMS with extreme caution (${fileName}).`,
       hangUpScript:
@@ -1938,6 +2299,36 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     // 1) Live Red-Flag Highlighter ("Why This Is a Scam")
     renderHighlightedTranscript(rawText, result);
 
+    // 1B) Psychological Manipulation Breakdown (3 Visual Meters)
+    const scores = result.manipulationScores || { authority: 0, isolation: 0, urgency: 0 };
+    if (result.riskLevel !== "SAFE") {
+      manipulationBox.classList.remove("hidden");
+      authScoreLabel.textContent = `${scores.authority}%`;
+      isoScoreLabel.textContent = `${scores.isolation}%`;
+      urgScoreLabel.textContent = `${scores.urgency}%`;
+      authMeterBar.style.width = `${scores.authority}%`;
+      isoMeterBar.style.width = `${scores.isolation}%`;
+      urgMeterBar.style.width = `${scores.urgency}%`;
+    } else {
+      manipulationBox.classList.add("hidden");
+    }
+
+    // 1C) Link / APK / UPI Trap Detector
+    const artifacts = Array.isArray(result.suspiciousArtifacts)
+      ? result.suspiciousArtifacts
+      : [];
+    artifactAlertList.innerHTML = "";
+    if (result.riskLevel !== "SAFE" && artifacts.length > 0) {
+      artifactAlertBox.classList.remove("hidden");
+      artifacts.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        artifactAlertList.appendChild(li);
+      });
+    } else {
+      artifactAlertBox.classList.add("hidden");
+    }
+
     // 2) Scam Tactics Badges
     tacticsBadgesContainer.innerHTML = "";
     result.tactics.forEach((tactic) => {
@@ -2005,12 +2396,47 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       actionChecklist.appendChild(li);
     });
 
-    // 5) Update WhatsApp Emergency Alert Link & Copy Evidence Report Button
+    // 5) Update WhatsApp Emergency Alert Link (direct to Family Guardian if saved), Call Family & Copy Evidence Report
+    const guardianPhone = getGuardianPhone();
+    const safeWord = getFamilySafeWord();
+
+    if (result.riskLevel !== "SAFE") {
+      safeWordTipBox.classList.remove("hidden");
+      if (safeWord) {
+        safeWordTipBox.textContent =
+          currentUiLang === "hi"
+            ? `AI वॉइस-क्लोन सुरक्षा: यदि कोई परिजन या अधिकारी बनकर कॉल करे, तो उनसे अपना गुप्त Safe-Word ("${safeWord}") पूछें।`
+            : `AI Voice-Clone Defense: Even if a voice sounds like your child or an officer, demand your Family Safe-Word ("${safeWord}") before trusting them.`;
+      } else {
+        safeWordTipBox.textContent =
+          currentUiLang === "hi"
+            ? "AI वॉइस-क्लोन सुरक्षा: स्कैमर AI से अपनों की आवाज़ की नकल कर सकते हैं। ऊपर Family Safe-Word सेट करें और किसी भी कॉल पर वही पूछें।"
+            : "AI Voice-Clone Defense: Scammers can clone voices with AI. Set a Family Safe-Word above and ask for it before trusting any urgent call.";
+      }
+    } else {
+      safeWordTipBox.classList.add("hidden");
+      safeWordTipBox.textContent = "";
+    }
+
     const waMessage =
       result.riskLevel === "SAFE"
         ? `Hi, I checked a message on CalmShield and it looks safe (${result.riskScore}% risk), just letting you know.`
         : `URGENT HELP: I just received a suspicious call/message! CalmShield flagged it as ${result.riskLevel} (${result.riskScore}% risk — ${result.scamType}). Please call me right now before I take any action.`;
-    whatsappAlertBtn.href = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+    whatsappAlertBtn.href = guardianPhone
+      ? `https://wa.me/91${guardianPhone}?text=${encodeURIComponent(waMessage)}`
+      : `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+    if (guardianPhone && result.riskLevel !== "SAFE") {
+      callFamilyBtn.classList.remove("hidden");
+      callFamilyBtn.href = `tel:+91${guardianPhone}`;
+      callFamilyLabel.textContent =
+        currentUiLang === "hi"
+          ? `परिवार को कॉल करें (+91 ${guardianPhone})`
+          : `Call Trusted Family (+91 ${guardianPhone})`;
+    } else {
+      callFamilyBtn.classList.add("hidden");
+      callFamilyBtn.href = "tel:";
+    }
 
     if (result.riskLevel !== "SAFE") {
       copyReportBtn.classList.remove("hidden");
@@ -2029,15 +2455,25 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       lastRenderedEvidence = null;
     }
 
-    // 6) Prepare Voice Alert & Steps Audio
+    // 6) Prepare Voice Alert & Steps Audio (bilingual)
+    const alertLang = currentUiLang === "hi" ? "hi-IN" : "en-IN";
     currentVoiceAlertText =
       result.riskLevel === "HIGH RISK SCAM"
-        ? HIGH_RISK_VOICE_ALERT
+        ? currentUiLang === "hi"
+          ? HIGH_RISK_VOICE_ALERT_HI
+          : HIGH_RISK_VOICE_ALERT
         : result.riskLevel === "SUSPICIOUS"
-        ? `Be careful. This message looks suspicious. ${result.realityCheck}`
+        ? currentUiLang === "hi"
+          ? `सावधान रहें। यह संदेश संदिग्ध लग रहा है। ${result.realityCheck}`
+          : `Be careful. This message looks suspicious. ${result.realityCheck}`
+        : currentUiLang === "hi"
+        ? `यह संदेश सुरक्षित लग रहा है। ${result.calmSummary}`
         : `This message looks safe. ${result.calmSummary}`;
 
-    currentStepsSpokenText = `${result.riskLevel}. Risk score ${result.riskScore} percent. ${result.calmSummary} Reality check: ${result.realityCheck} What to do right now: Step 1, ${result.whatToDo[0] || ""}. Step 2, ${result.whatToDo[1] || ""}. Step 3, ${result.whatToDo[2] || ""}.`;
+    currentStepsSpokenText =
+      currentUiLang === "hi"
+        ? `${result.scamType}। जोखिम स्कोर ${result.riskScore} प्रतिशत। ${result.calmSummary} असली सच: ${result.realityCheck} अभी क्या करें: पहला कदम, ${result.whatToDo[0] || ""}। दूसरा कदम, ${result.whatToDo[1] || ""}। तीसरा कदम, ${result.whatToDo[2] || ""}।`
+        : `${result.riskLevel}. Risk score ${result.riskScore} percent. ${result.calmSummary} Reality check: ${result.realityCheck} What to do right now: Step 1, ${result.whatToDo[0] || ""}. Step 2, ${result.whatToDo[1] || ""}. Step 3, ${result.whatToDo[2] || ""}.`;
 
     updateVoiceButtonLabels();
 
@@ -2045,7 +2481,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       pendingAutoScammerReply = Boolean(
         autoReplyToggle && autoReplyToggle.checked && currentAiScammerReply
       );
-      speakText(currentVoiceAlertText, "alert");
+      speakText(currentVoiceAlertText, "alert", alertLang);
     } else {
       pendingAutoScammerReply = false;
     }
@@ -2105,7 +2541,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
 
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = langOverride || "en-IN";
+    utterance.lang = langOverride || (currentUiLang === "hi" ? "hi-IN" : "en-IN");
     utterance.rate = mode === "scammer_reply" ? 0.96 : 0.92;
     utterance.pitch = 1.0;
 
@@ -2459,8 +2895,10 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
   clearInputBtn.addEventListener("click", () => resetAllForNewCheck(false));
   newCheckResultBtn.addEventListener("click", () => resetAllForNewCheck(true));
 
-  // Initialize settings, Senior Mode, Owner access & Recent Checks History on load
+  // Initialize settings, Senior Mode, Language, Family Guardian, Owner access & History on load
   initSeniorMode();
+  initUiLanguage();
+  updateGuardianUI();
   updateApiStatusUI();
   initOwnerSettingsAccess();
   detectServerAiAvailability();

@@ -34,18 +34,25 @@ module.exports = async function handler(req, res) {
     const image = body.image && body.image.base64Data ? body.image : null;
     const audio = body.audio && body.audio.base64Data ? body.audio : null;
     const language = typeof body.language === "string" ? body.language : "en-IN";
+    const uiLanguage = body.uiLanguage === "hi" ? "hi" : "en";
 
     if (!text && !image && !audio) {
       return res.status(400).json({ error: "No text, image, or audio provided" });
     }
 
+    const outputLangInstruction =
+      uiLanguage === "hi"
+        ? "Write calmSummary, scamType, realityCheck, hangUpScript, whatToDo (3 steps), and tactics in clear, simple, reassuring Hindi (Devanagari) suitable for elderly Indian parents."
+        : "Write calmSummary, scamType, realityCheck, hangUpScript, whatToDo (3 steps), and tactics in clear, simple, reassuring Indian English suitable for elderly Indian parents.";
+
     const replyLangHint =
-      language === "hi-IN"
+      language === "hi-IN" || uiLanguage === "hi"
         ? "Write aiScammerReply in firm, clear Hindi (Devanagari) so it can be spoken aloud on speakerphone to stop the scammer."
         : "Write aiScammerReply in firm, clear, authoritative Indian English so it can be spoken aloud on speakerphone to stop the scammer.";
 
-    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants).
+    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants, AI voice-cloning scams).
 
+${outputLangInstruction}
 Be careful NOT to flag normal benign messages (such as a real bank OTP SMS that says "Your OTP is 123456. Do not share OTP with anyone", or a normal delivery/KYC mention with no threats or demands) as scams.
 ${image ? "An image (screenshot / notice) is attached. Inspect it carefully for fake police warrants, forged CBI/ED letterheads, phishing URLs/QR codes, or bank KYC scams." : ""}
 ${audio ? "Recorded call audio is attached. Transcribe what the speaker said in extractedSnippet and evaluate it for Indian scam tactics." : ""}
@@ -55,10 +62,16 @@ Return ONLY valid JSON with these exact keys:
   "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
   "riskScore": number (0 to 100),
   "scamType": string (concise scam category or "Safe / Normal Message"),
-  "tactics": string[] (1 to 5 clear tags such as "Fake Authority", "Fake Warrant / Notice", "Artificial Urgency", "Isolation Tactic", "Fear & Intimidation", "Financial Trap", "Fake KYC Panic", "Data / OTP Harvesting", or "No Scam Tactics Detected"),
+  "tactics": string[] (1 to 5 clear tags),
+  "manipulationScores": {
+    "authority": number (0 to 100, fake police/bank/government pressure),
+    "isolation": number (0 to 100, video-call lock/secrecy/don't tell family),
+    "urgency": number (0 to 100, countdown/arrest threat/immediate money or OTP push)
+  },
+  "suspiciousArtifacts": string[] (any suspicious URLs, .apk filenames, shortened links, or UPI IDs spotted; empty array if none),
   "matchedRedFlags": string[] (exact short suspicious phrases seen in the text/image/audio, empty array if SAFE),
   "extractedSnippet": string (short plain-text summary or transcript read from the image/audio, empty string if only text was sent),
-  "calmSummary": string (1-2 calm, reassuring plain-English sentences for an elderly user),
+  "calmSummary": string (1-2 calm, reassuring sentences for an elderly user),
   "hangUpScript": string (one short bold quoted sentence the victim can say before hanging up, or empty string if SAFE),
   "aiScammerReply": string (2 short, firm, authoritative sentences that the AI itself can speak aloud on speakerphone to the scammer if the victim freezes/goes blank, warning them the call is recorded and being reported to 1930 cybercrime helpline; empty string if SAFE. ${replyLangHint}),
   "realityCheck": string (1-2 bold factual sentences debunking the specific scam claim),
