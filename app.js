@@ -223,6 +223,18 @@
       ],
     },
     {
+      id: "bank_financial_bait",
+      category: "bank_kyc",
+      tactic: "Bank / Financial Claim",
+      weight: 20,
+      patterns: [
+        /\b(?:sbi|hdfc|icici|axis|kotak|pnb|canara|bob|bank\s*(?:manager|executive|officer|team|support|account)?)\b/i,
+        /\b(?:credit\s*card|debit\s*card|atm\s*card|net\s*banking|upi\s*app)\b/i,
+        /\b(?:refund|cashback|reward\s*points|lottery|prize|jackpot)\b/i,
+        /(?:बैंक|क्रेडिट\s*कार्ड|डेबिट\s*कार्ड|एटीएम|रिफंड|कैशबैक|लॉटरी|इनाम)/u,
+      ],
+    },
+    {
       id: "otp_mention",
       category: "bank_kyc",
       tactic: "OTP Mention",
@@ -234,15 +246,23 @@
       ],
     },
     {
+      id: "otp_ask",
+      category: "bank_kyc",
+      tactic: "OTP Request",
+      weight: 12,
+      patterns: [
+        /\b(?:share|tell(?:\s*me)?|give(?:\s*me)?|send|enter|provide|asking(?:\s*for)?)\s*(?:the\s*|your\s*|me\s*)?(?:6-digit\s*|4-digit\s*)?o\s*t\s*p\b/i,
+        /\bo\s*t\s*p\s*(?:batao|bataiye|bhejo|do|de\s*do|de\s*dijiye|share(?:\s*karo)?|maang|mang)\b/i,
+        /ओटीपी\s*(?:बताओ|बताइए|भेजो|दो|दीजिए|शेयर|मांग)/u,
+      ],
+    },
+    {
       id: "otp_and_phishing",
       category: "bank_kyc",
-      tactic: "Data / OTP Harvesting",
-      weight: 32,
+      tactic: "Phishing / Remote Access Trap",
+      weight: 34,
       patterns: [
-        /\b(?:share|tell(?:\s*me)?|give(?:\s*me)?|send|enter|provide|asking\s*for)\s*(?:the\s*|your\s*)?(?:6-digit\s*)?o\s*t\s*p\b/i,
-        /\bo\s*t\s*p\s*(?:batao|bataiye|bhejo|do|de\s*do|share(?:\s*karo)?|maang)\b/i,
-        /\b(?:share|tell|give)\s*(?:me\s*)?(?:your\s*)?(?:c\s*v\s*v|atm\s*pin|upi\s*pin)\b/i,
-        /ओटीपी\s*(?:बताओ|बताइए|भेजो|दो|शेयर|मांग)/u,
+        /\b(?:share|tell|give)\s*(?:me\s*)?(?:your\s*)?(?:c\s*v\s*v|atm\s*pin|upi\s*pin|mpin)\b/i,
         /\banydesk\b/i,
         /\bteamviewer\b/i,
         /\bquicksupport\b/i,
@@ -1321,7 +1341,9 @@
 
     for (const rule of SCAM_RULES) {
       const targetText =
-        rule.id === "otp_and_phishing" ? textWithoutSafeNegations : text;
+        rule.id === "otp_and_phishing" || rule.id === "otp_ask"
+          ? textWithoutSafeNegations
+          : text;
       let ruleMatched = false;
       for (const regex of rule.patterns) {
         const match = targetText.match(regex);
@@ -1353,12 +1375,47 @@
     }
     if (
       (matchedIds.has("kyc_freeze_panic") || matchedIds.has("kyc_mention")) &&
-      (matchedIds.has("artificial_urgency") || matchedIds.has("otp_and_phishing"))
+      (matchedIds.has("artificial_urgency") || matchedIds.has("otp_and_phishing") || matchedIds.has("otp_ask"))
     ) {
       rawScore += 15;
     }
+    if (
+      (matchedIds.has("otp_ask") || matchedIds.has("otp_mention")) &&
+      (matchedIds.has("bank_financial_bait") ||
+        matchedIds.has("kyc_freeze_panic") ||
+        matchedIds.has("kyc_mention") ||
+        matchedIds.has("otp_and_phishing") ||
+        matchedIds.has("money_demand") ||
+        matchedIds.has("fake_authority"))
+    ) {
+      rawScore += 20;
+    }
     if (matchedIds.has("rbi_safe_account") && matchedIds.has("fake_authority")) {
       rawScore += 15;
+    }
+
+    // Genuine Indian Ride / Delivery / Home-Service OTP Check (Rapido, Instamart, Blinkit, Uber, Ola, Amazon, Swiggy, Zomato, Gas, etc.)
+    const isGenuineServiceOtp =
+      /\b(?:rapido|uber|ola|blusmart|instamart|blinkit|zepto|swiggy|zomato|amazon|flipkart|bigbasket|nykaa|myntra|meesho|delhivery|ekart|xpressbees|shadowfax|porter|urban\s*company|indane|bharat\s*gas|hp\s*gas|jio\s*fiber|airtel|cab|auto|ride|rider|driver|delivery|doorstep|pickup|order(?:\s*id|\s*otp)?|gas\s*cylinder)\b/i.test(
+        text
+      ) ||
+      /रैपिडो|उबर|ओला|इंस्टामार्ट|ब्लिंकिट|ज़ेप्टो|स्विगी|ज़ोमैटो|अमेज़न|फ्लिपकार्ट|डिलीवरी|राइड|ऑर्डर|पिकअप|सिलेंडर/u.test(
+        text
+      );
+
+    const hasAnyRealScamSignal =
+      matchedIds.has("otp_and_phishing") ||
+      matchedIds.has("kyc_freeze_panic") ||
+      matchedIds.has("bank_financial_bait") ||
+      matchedIds.has("fake_authority") ||
+      matchedIds.has("digital_arrest_explicit") ||
+      matchedIds.has("isolation_tactic") ||
+      matchedIds.has("rbi_safe_account") ||
+      matchedIds.has("parcel_drugs_bait") ||
+      matchedIds.has("money_demand");
+
+    if (isGenuineServiceOtp && !hasAnyRealScamSignal) {
+      rawScore = Math.min(rawScore, 5);
     }
 
     // Reduce false alarm for standard legitimate OTP SMSes (e.g., "Your SBI OTP is 123456. Do not share OTP.")
@@ -1369,13 +1426,14 @@
     if (
       hasLegitOtpPattern &&
       !matchedIds.has("otp_and_phishing") &&
+      !matchedIds.has("otp_ask") &&
       !matchedIds.has("kyc_freeze_panic") &&
       !matchedIds.has("fake_authority") &&
       !matchedIds.has("digital_arrest_explicit") &&
       !matchedIds.has("parcel_drugs_bait") &&
       !matchedIds.has("money_demand")
     ) {
-      rawScore = Math.min(rawScore, 10);
+      rawScore = Math.min(rawScore, 5);
     }
 
     const riskScore = Math.max(0, Math.min(100, Math.round(rawScore)));
@@ -1447,8 +1505,8 @@
 
     let scamType = isHindiUi ? "कोई स्कैम संकेत नहीं मिला" : "No Scam Signals Found";
     let realityCheck = isHindiUi
-      ? "इस संदेश में किसी भारतीय स्कैम का कोई पैटर्न नहीं मिला। फिर भी बिना जांचे किसी अनजान व्यक्ति को OTP, PIN या पैसे न दें।"
-      : "No known scam patterns were detected in this message. Still, never share OTPs, PINs, or transfer money to strangers without checking directly.";
+      ? "इस संदेश में किसी भारतीय स्कैम का कोई पैटर्न नहीं मिला। फिर भी बिना जांचे किसी अनजान व्यक्ति को बैंक OTP, PIN या पैसे न दें।"
+      : "No known scam patterns were detected in this message. Still, never share bank OTPs, PINs, or transfer money to strangers without checking directly.";
     let calmSummary = isHindiUi
       ? "यह मैसेज सामान्य लग रहा है और इसमें किसी फोन या ऑनलाइन स्कैम के लक्षण नहीं हैं।"
       : "This text looks normal and does not show the warning signs of an Indian phone or message scam.";
@@ -1457,14 +1515,43 @@
     let whatToDo = isHindiUi
       ? [
           "यदि नंबर अनजान है तो पहले व्यक्ति की पहचान की पुष्टि करें।",
-          "अपना OTP, ATM PIN, CVV या बैंक पासवर्ड कभी किसी के साथ साझा न करें।",
+          "अपना बैंक OTP, ATM PIN, CVV या पासवर्ड कभी किसी के साथ साझा न करें।",
           "अगर फिर भी मन में संदेह हो तो परिवार के किसी सदस्य से बात करके जांच लें।",
         ]
       : [
           "Verify the sender if you do not recognize the number or contact name.",
-          "Never share your OTP, ATM PIN, CVV, or bank password with anyone.",
+          "Never share your bank OTP, ATM PIN, CVV, or bank password with anyone.",
           "If something still feels uneasy, call a trusted family member to double-check.",
         ];
+
+    if (riskLevel === "SAFE" && isGenuineServiceOtp && (matchedIds.has("otp_mention") || matchedIds.has("otp_ask"))) {
+      scamType = isHindiUi ? "सामान्य राइड / डिलीवरी OTP" : "Genuine Ride / Delivery OTP Check";
+      calmSummary = isHindiUi
+        ? "यह Rapido, Uber, Ola, Instamart, Blinkit या Amazon जैसी सामान्य राइड या डिलीवरी OTP की मांग लग रही है। अगर आपने खुद राइड या ऑर्डर बुक किया है तो यह सुरक्षित है।"
+        : "This looks like a normal ride or doorstep delivery OTP request (such as Rapido, Uber, Ola, Instamart, Blinkit, or Amazon). It is safe once you verify the rider or order in your app.";
+      realityCheck = isHindiUi
+        ? "राइड या डिलीवरी पार्टनर सिर्फ ट्रिप शुरू करने या ऑर्डर पूरा करने के लिए 4-अंकों का OTP पूछते हैं। लेकिन कभी भी बैंक, UPI या आधार वाला OTP उन्हें न दें।"
+        : "Ride and delivery partners ask for a ride/delivery PIN only to start your trip or complete your order. NEVER share a Bank, UPI, Aadhaar, or Credit Card OTP with anyone.";
+      whatToDo = isHindiUi
+        ? [
+            "अपने ऐप (Rapido/Uber/Instamart/Amazon) में चेक करें कि राइडर या डिलीवरी पार्टनर वही है।",
+            "SMS में लिखा देखें कि OTP उसी राइड/डिलीवरी का है, बैंक या UPI का नहीं।",
+            "सिर्फ ऑर्डर मिलने या राइड शुरू करते समय ही 4-अंकों का कोड बताएं।",
+          ]
+        : [
+            "Confirm inside your official app (Rapido, Instamart, Uber, Amazon) that your rider or order is actually arriving.",
+            "Check the SMS text to be sure it says 'delivery/ride OTP' and NOT 'bank/UPI/debit' OTP.",
+            "Share the code only when standing at pickup or receiving your parcel.",
+          ];
+    } else if (riskLevel === "SAFE" && matchedIds.has("otp_ask")) {
+      scamType = isHindiUi ? "सामान्य OTP जांच (संदिग्ध बैंक संकेत नहीं)" : "OTP Mention (No Bank/Threat Signals)";
+      calmSummary = isHindiUi
+        ? "सिर्फ OTP मांगने में कोई बैंक, लिंक या पुलिस धमकी नहीं दिखी। यदि यह आपकी बुक की हुई कैब या डिलीवरी (जैसे Rapido/Instamart) के लिए है तो सुरक्षित है; वरना बैंक/UPI OTP बिल्कुल न दें।"
+        : "No bank, link, KYC, or threat words were detected. Sharing an OTP is normal only for a cab ride or delivery you booked (like Rapido/Instamart) — otherwise do not share it.";
+      realityCheck = isHindiUi
+        ? "असली डिलीवरी/राइड OTP सिर्फ आपके ऑर्डर के लिए होते हैं। लेकिन बैंक, पुलिस या KYC के नाम पर कोई भी OTP मांगे तो वह 100% स्कैम है।"
+        : "Only share a delivery/ride OTP when you actually placed the order. Banks, police, and KYC agents NEVER ask for OTPs on a call.";
+    }
 
     if (riskLevel !== "SAFE") {
       if (dominantCategory === "digital_arrest") {
@@ -1790,7 +1877,9 @@
 
     const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants, forged CBI/ED/Court notices).
 
-Be careful NOT to flag normal benign messages (such as a real bank OTP SMS saying "Do not share OTP", or a normal courier delivery/KYC mention with no threats) as scams.
+Be careful NOT to flag normal benign messages:
+1. Genuine ride/delivery OTP requests (Rapido, Uber, Ola, Swiggy Instamart, Blinkit, Zepto, Amazon, Flipkart, Zomato, gas cylinder) with NO bank/KYC/police threat and NO phishing link/.apk MUST be marked "SAFE" (riskScore 0-15).
+2. Official bank SMS notifications ("Your OTP is 123456. Do not share OTP") or normal courier/bank visits with no threats MUST also be marked "SAFE" (0-15).
 ${hasImage ? "An image (screenshot / notice / message) is attached. Inspect every visual detail in the image carefully for fake police warrants, forged CBI/ED/Mumbai Police letterheads, fake stamps/signatures, phishing URLs/QR codes, courier/drugs claims, or bank KYC freeze scams." : ""}
 Analyze the provided ${hasImage && hasText ? "image and text" : hasImage ? "image" : "call transcript or message"} and return ONLY valid JSON with these exact keys:
 {

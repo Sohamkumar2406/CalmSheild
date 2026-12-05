@@ -53,7 +53,10 @@ module.exports = async function handler(req, res) {
     const prompt = `You are CalmShield, a protective AI helping elderly Indian parents and panicked citizens identify scams at "The Hook" stage (Digital Arrest, Fake Mumbai Police/CBI/ED/NCB, FedEx/DHL Parcel Drugs Scam, Bank KYC Freeze, RBI Safe Account, OTP/Screen-Share phishing, fake arrest warrants, AI voice-cloning scams).
 
 ${outputLangInstruction}
-Be careful NOT to flag normal benign messages (such as a real bank OTP SMS that says "Your OTP is 123456. Do not share OTP with anyone", or a normal delivery/KYC mention with no threats or demands) as scams.
+CRITICAL ACCURACY RULES FOR INDIAN CONTEXT:
+1. Genuine ride-hailing or delivery/service OTP requests (e.g., Rapido, Uber, Ola, Swiggy Instamart, Blinkit, Zepto, BigBasket, Zomato, Amazon, Flipkart, BlueDart, Indane/HP/BharatGas, or technician asking for a ride/delivery/order completion OTP, with NO bank/KYC/police threat, NO phishing link/.apk, and NO money transfer demand) MUST be marked "SAFE" (riskScore 0-15), with a helpful reminder to confirm the rider/order in the official app and never share bank/UPI OTPs.
+2. Official bank SMS notifications ("Your OTP is 123456. Do not share OTP with anyone") or normal courier/bank visits with no threats MUST also be marked "SAFE" (0-15).
+3. Only mark an OTP request as "SUSPICIOUS" or "HIGH RISK SCAM" if it involves bank/card/UPI/KYC/SIM/refund/cashback/prize claims, account freeze/arrest threats, urgency pressure, remote screen-sharing apps (AnyDesk/TeamViewer), .apk files, or suspicious links.
 ${image ? "An image (screenshot / notice) is attached. Inspect it carefully for fake police warrants, forged CBI/ED letterheads, phishing URLs/QR codes, or bank KYC scams." : ""}
 ${audio ? "Recorded call audio is attached. Transcribe what the speaker said in extractedSnippet and evaluate it for Indian scam tactics." : ""}
 
