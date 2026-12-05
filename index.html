@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CalmShield — Instant Indian Scam &amp; Digital Arrest Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* High-contrast elderly-friendly accessibility enhancements */
@@ -16,8 +19,9 @@
       font-size: 20px;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background-color: #f4f7fb;
+      font-family: "Plus Jakarta Sans", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f1f5f9;
+      background-image: radial-gradient(circle at 50% 0%, #dbeafe 0%, #f1f5f9 42%);
       color: #0f172a;
     }
     html.senior-mode button,
@@ -48,23 +52,41 @@
     .mic-pulse {
       animation: gentlePulse 1.3s ease-in-out infinite;
     }
+    @keyframes waveDance {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: waveDance 0.85s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
   </style>
 </head>
 <body class="min-h-screen antialiased text-slate-900">
 
-  <!-- Top Header -->
-  <header class="bg-slate-900 text-white shadow-md">
+  <!-- Top Hero Navbar -->
+  <header class="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white shadow-lg border-b border-white/10">
     <div class="max-w-4xl mx-auto px-4 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
-      <div id="brandLogoTrigger" class="flex items-center gap-3 select-none">
-        <div class="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0" aria-hidden="true">
+      <div id="brandLogoTrigger" class="flex items-center gap-3.5 select-none cursor-pointer">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-900/40 ring-2 ring-white/20 shrink-0" aria-hidden="true">
           <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l1.8 1.8 3.7-4" />
           </svg>
         </div>
         <div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-none">CalmShield</h1>
-          <p class="text-sm sm:text-base text-slate-200 mt-1">Stop Panic. Check Suspicious Calls &amp; Messages.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-none">CalmShield</h1>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Shield Active
+            </span>
+          </div>
+          <p class="text-sm sm:text-base text-slate-300 mt-1">Real-Time Indian Scam &amp; Digital Arrest Interceptor</p>
         </div>
       </div>
 
@@ -141,16 +163,29 @@
 
   <main id="topAnchor" class="max-w-4xl mx-auto px-4 py-6 sm:px-6 space-y-6">
 
-    <!-- Calming Reassurance Banner -->
-    <section aria-label="Calming reminder" class="bg-blue-50 border-2 border-blue-300 rounded-2xl p-4 sm:p-5 shadow-sm flex items-start gap-3.5">
-      <div class="w-10 h-10 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-xl shrink-0" aria-hidden="true">
-        !
+    <!-- Calming Reassurance Banner + Trust Strip -->
+    <section aria-label="Calming reminder" class="bg-gradient-to-br from-blue-50 via-white to-indigo-50 border-2 border-blue-300 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+      <div class="flex items-start gap-4">
+        <div class="w-11 h-11 rounded-2xl bg-blue-700 text-white flex items-center justify-center font-black text-xl shadow-sm shrink-0" aria-hidden="true">
+          !
+        </div>
+        <div>
+          <h2 id="bannerTitle" class="text-lg sm:text-xl font-extrabold text-blue-950">Take a deep breath. You are safe here.</h2>
+          <p id="bannerSubtitle" class="text-base sm:text-lg text-blue-900 mt-1 leading-relaxed">
+            Scammers try to scare you into acting fast. <strong>Put the phone on speaker</strong> or paste the message below before sharing any OTP or money.
+          </p>
+        </div>
       </div>
-      <div>
-        <h2 id="bannerTitle" class="text-lg sm:text-xl font-bold text-blue-950">Take a deep breath. You are safe here.</h2>
-        <p id="bannerSubtitle" class="text-base sm:text-lg text-blue-900 mt-1 leading-relaxed">
-          Scammers try to scare you into acting fast. <strong>Put the phone on speaker</strong> or paste the message below before sharing any OTP or money.
-        </p>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
+          Zero Login Required
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
+          100% Private on Device
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-white text-slate-800 border border-blue-200 shadow-xs">
+          Works Offline + Gemini AI
+        </span>
       </div>
     </section>
 
@@ -238,40 +273,47 @@
     </section>
 
     <!-- Try Live Demo Section -->
-    <section aria-labelledby="demoHeading" class="bg-white border-2 border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <section aria-labelledby="demoHeading" class="bg-white border-2 border-slate-200 rounded-3xl p-5 sm:p-6 shadow-md shadow-slate-200/60">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h2 id="demoHeading" class="text-xl sm:text-2xl font-extrabold text-slate-900">Try Live Demo</h2>
           <p class="text-base text-slate-700">Tap any common Indian scam below to see how CalmShield protects you:</p>
         </div>
+        <button
+          type="button"
+          data-demo="safe_rapido"
+          class="demo-btn px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-2 border-emerald-300 font-bold text-sm transition active:scale-[0.98]"
+        >
+          Test Safe Case (Rapido OTP)
+        </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <button
           type="button"
           data-demo="digital_arrest"
-          class="demo-btn min-h-[64px] text-left px-4 py-3.5 rounded-xl bg-slate-100 hover:bg-blue-50 border-2 border-slate-300 hover:border-blue-600 transition flex flex-col justify-center"
+          class="demo-btn min-h-[76px] text-left px-4 py-4 rounded-2xl bg-gradient-to-br from-rose-50 to-white hover:from-rose-100/70 hover:to-blue-50 border-2 border-rose-200 hover:border-red-500 shadow-xs transition active:scale-[0.99] flex flex-col justify-center"
         >
-          <span class="text-sm font-bold uppercase tracking-wide text-red-700">Demo 1</span>
-          <span class="text-lg font-bold text-slate-900 leading-snug">Fake Mumbai Police (Digital Arrest)</span>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-red-700 mb-1">Demo 1 • Video Scam</span>
+          <span class="text-lg font-extrabold text-slate-900 leading-snug">Fake Mumbai Police (Digital Arrest)</span>
         </button>
 
         <button
           type="button"
           data-demo="fedex_drugs"
-          class="demo-btn min-h-[64px] text-left px-4 py-3.5 rounded-xl bg-slate-100 hover:bg-blue-50 border-2 border-slate-300 hover:border-blue-600 transition flex flex-col justify-center"
+          class="demo-btn min-h-[76px] text-left px-4 py-4 rounded-2xl bg-gradient-to-br from-orange-50 to-white hover:from-orange-100/70 hover:to-blue-50 border-2 border-orange-200 hover:border-red-500 shadow-xs transition active:scale-[0.99] flex flex-col justify-center"
         >
-          <span class="text-sm font-bold uppercase tracking-wide text-red-700">Demo 2</span>
-          <span class="text-lg font-bold text-slate-900 leading-snug">FedEx Parcel Drugs Scam</span>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-red-700 mb-1">Demo 2 • Courier Hook</span>
+          <span class="text-lg font-extrabold text-slate-900 leading-snug">FedEx Parcel Drugs Scam</span>
         </button>
 
         <button
           type="button"
           data-demo="bank_kyc"
-          class="demo-btn min-h-[64px] text-left px-4 py-3.5 rounded-xl bg-slate-100 hover:bg-blue-50 border-2 border-slate-300 hover:border-blue-600 transition flex flex-col justify-center"
+          class="demo-btn min-h-[76px] text-left px-4 py-4 rounded-2xl bg-gradient-to-br from-amber-50 to-white hover:from-amber-100/70 hover:to-blue-50 border-2 border-amber-200 hover:border-amber-600 shadow-xs transition active:scale-[0.99] flex flex-col justify-center"
         >
-          <span class="text-sm font-bold uppercase tracking-wide text-amber-800">Demo 3</span>
-          <span class="text-lg font-bold text-slate-900 leading-snug">Bank KYC Account Freeze</span>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1">Demo 3 • SMS Phishing</span>
+          <span class="text-lg font-extrabold text-slate-900 leading-snug">Bank KYC Account Freeze</span>
         </button>
       </div>
     </section>
@@ -307,6 +349,13 @@
           <span id="micLiveIndicator" class="hidden relative flex h-5 w-5 shrink-0" aria-hidden="true">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-200 opacity-90"></span>
             <span class="relative inline-flex rounded-full h-5 w-5 bg-white border-2 border-red-300"></span>
+          </span>
+          <span id="micWaveform" class="hidden flex items-center gap-1 h-6 shrink-0" aria-hidden="true">
+            <span class="wave-bar w-1 h-5 bg-white rounded-full"></span>
+            <span class="wave-bar w-1 h-6 bg-white rounded-full"></span>
+            <span class="wave-bar w-1 h-4 bg-white rounded-full"></span>
+            <span class="wave-bar w-1 h-6 bg-white rounded-full"></span>
+            <span class="wave-bar w-1 h-5 bg-white rounded-full"></span>
           </span>
           <svg id="micIcon" class="w-8 h-8 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
@@ -435,9 +484,30 @@
             <h2 id="riskVerdictTitle" class="text-3xl sm:text-4xl font-black tracking-tight"></h2>
           </div>
 
-          <div class="bg-black/25 backdrop-blur-sm rounded-2xl px-5 py-3 text-center min-w-[130px]">
-            <div class="text-xs sm:text-sm font-bold uppercase tracking-wider opacity-90">Risk Score</div>
-            <div id="riskScoreValue" class="text-3xl sm:text-4xl font-black">0%</div>
+          <div class="bg-black/25 backdrop-blur-sm rounded-2xl px-4 py-3 flex items-center gap-3.5 min-w-[165px]">
+            <div class="relative w-16 h-16 shrink-0" aria-hidden="true">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="7" />
+                <circle
+                  id="riskGaugeCircle"
+                  cx="32"
+                  cy="32"
+                  r="26"
+                  fill="none"
+                  stroke="#ffffff"
+                  stroke-width="7"
+                  stroke-linecap="round"
+                  stroke-dasharray="163.36"
+                  stroke-dashoffset="163.36"
+                  style="transition: stroke-dashoffset 0.6s ease;"
+                />
+              </svg>
+              <div id="riskScoreValue" class="absolute inset-0 flex items-center justify-center text-base sm:text-lg font-black">0%</div>
+            </div>
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider opacity-90">Risk Score</div>
+              <div class="text-sm font-extrabold opacity-95">Live Meter</div>
+            </div>
           </div>
         </div>
 
@@ -629,16 +699,29 @@
             <span id="callFamilyLabel">Call Trusted Family Member</span>
           </a>
 
-          <button
-            id="copyReportBtn"
-            type="button"
-            class="hidden action-btn w-full min-h-[64px] px-5 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xl text-center shadow-md transition flex items-center justify-center gap-3"
-          >
-            <svg class="w-7 h-7 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-            </svg>
-            <span>Copy Report for cybercrime.gov.in</span>
-          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              id="copyReportBtn"
+              type="button"
+              class="hidden action-btn w-full min-h-[60px] px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-lg text-center shadow-md transition flex items-center justify-center gap-2.5"
+            >
+              <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              <span>Copy Report for cybercrime.gov.in</span>
+            </button>
+
+            <button
+              id="downloadReportBtn"
+              type="button"
+              class="hidden action-btn w-full min-h-[60px] px-5 py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-800 text-white font-extrabold text-lg text-center shadow-md transition flex items-center justify-center gap-2.5"
+            >
+              <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Evidence (.txt)</span>
+            </button>
+          </div>
         </div>
 
         <!-- Bottom Clear / New Check Button -->
@@ -650,6 +733,61 @@
           >
             Clear / New Check
           </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Official Indian Helplines & Bank Verification Directory -->
+    <section aria-labelledby="helplineHeading" class="bg-white border-2 border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <button
+        id="helplineToggleBtn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="helplinePanel"
+        class="w-full px-5 py-4 sm:px-6 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition"
+      >
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+            </svg>
+          </span>
+          <div>
+            <h2 id="helplineHeading" class="text-lg sm:text-xl font-extrabold text-slate-900">Official India Verify &amp; Helpline Directory</h2>
+            <p class="text-sm text-slate-600">Call real official numbers directly instead of trusting unknown callers</p>
+          </div>
+        </div>
+        <svg id="helplineChevron" class="w-6 h-6 text-slate-600 transition-transform shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="helplinePanel" class="hidden border-t border-slate-200 p-5 sm:p-6 bg-slate-50">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <a href="tel:1930" class="p-3.5 rounded-xl bg-white border-2 border-red-200 hover:border-red-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-red-700">National Cybercrime</span>
+            <span class="text-lg font-black text-slate-900">1930</span>
+          </a>
+          <a href="tel:112" class="p-3.5 rounded-xl bg-white border-2 border-blue-200 hover:border-blue-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-blue-700">Police Emergency</span>
+            <span class="text-lg font-black text-slate-900">112</span>
+          </a>
+          <a href="tel:1909" class="p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-slate-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-slate-600">TRAI Spam / DND</span>
+            <span class="text-lg font-black text-slate-900">1909</span>
+          </a>
+          <a href="tel:18001234" class="p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-blue-800">SBI Official Toll-Free</span>
+            <span class="text-lg font-black text-slate-900">1800 1234</span>
+          </a>
+          <a href="tel:18002026161" class="p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-blue-800">HDFC Official Care</span>
+            <span class="text-lg font-black text-slate-900">1800 202 6161</span>
+          </a>
+          <a href="tel:18001080" class="p-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-500 transition flex flex-col">
+            <span class="text-xs font-extrabold uppercase text-blue-800">ICICI Official Care</span>
+            <span class="text-lg font-black text-slate-900">1800 1080</span>
+          </a>
         </div>
       </div>
     </section>

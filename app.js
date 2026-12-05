@@ -44,6 +44,8 @@
       "Hello, calling from FedEx Courier Mumbai. A parcel booked in your name and Aadhaar number going to Taiwan has been seized by Customs because it contains 500 grams of MDMA drugs and 5 fake passports. I am transferring your call to Mumbai Narcotics Control Bureau (NCB) right now. Do not disconnect the call or inform anyone, otherwise police will arrest you within 2 hours.",
     bank_kyc:
       "URGENT ALERT: Your SBI Bank account will be blocked and frozen today at 5:00 PM because your KYC is expired. Click this link immediately to update your PAN and Aadhaar KYC or download the SBI-KYC-Update.apk file and share the 6-digit OTP sent to your phone to avoid permanent account suspension.",
+    safe_rapido:
+      "Hello sir, main Rapido bike se pickup ke liye aa gaya hu. Ride start karne ke liye apna 4-digit ride OTP bata dijiye.",
   };
 
   // ---------------------------------------------------------------------------
@@ -390,6 +392,7 @@
   const speechLangSelect = document.getElementById("speechLangSelect");
   const micToggleBtn = document.getElementById("micToggleBtn");
   const micLiveIndicator = document.getElementById("micLiveIndicator");
+  const micWaveform = document.getElementById("micWaveform");
   const micBtnLabel = document.getElementById("micBtnLabel");
   const micStatusBox = document.getElementById("micStatusBox");
   const autoReplyToggle = document.getElementById("autoReplyToggle");
@@ -411,6 +414,7 @@
   const scamCategoryLabel = document.getElementById("scamCategoryLabel");
   const riskVerdictTitle = document.getElementById("riskVerdictTitle");
   const riskScoreValue = document.getElementById("riskScoreValue");
+  const riskGaugeCircle = document.getElementById("riskGaugeCircle");
   const riskMeterBar = document.getElementById("riskMeterBar");
   const engineBadge = document.getElementById("engineBadge");
   const voiceAlertBtn = document.getElementById("voiceAlertBtn");
@@ -461,6 +465,11 @@
   const callFamilyBtn = document.getElementById("callFamilyBtn");
   const callFamilyLabel = document.getElementById("callFamilyLabel");
   const copyReportBtn = document.getElementById("copyReportBtn");
+  const downloadReportBtn = document.getElementById("downloadReportBtn");
+
+  const helplineToggleBtn = document.getElementById("helplineToggleBtn");
+  const helplineChevron = document.getElementById("helplineChevron");
+  const helplinePanel = document.getElementById("helplinePanel");
 
   const historyToggleBtn = document.getElementById("historyToggleBtn");
   const historyCountBadge = document.getElementById("historyCountBadge");
@@ -884,12 +893,14 @@
       micToggleBtn.classList.remove("bg-blue-700", "hover:bg-blue-800");
       micToggleBtn.classList.add("bg-red-700", "hover:bg-red-800", "mic-pulse");
       micLiveIndicator.classList.remove("hidden");
+      if (micWaveform) micWaveform.classList.remove("hidden");
       micBtnLabel.textContent =
         customLabel || "REC — Listening... Tap to Stop & Check";
     } else {
       micToggleBtn.classList.remove("bg-red-700", "hover:bg-red-800", "mic-pulse");
       micToggleBtn.classList.add("bg-blue-700", "hover:bg-blue-800");
       micLiveIndicator.classList.add("hidden");
+      if (micWaveform) micWaveform.classList.add("hidden");
       micBtnLabel.textContent = customLabel || "Start Listening (Mic)";
     }
   }
@@ -2380,6 +2391,12 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     riskVerdictTitle.textContent = result.riskLevel;
     riskScoreValue.textContent = `${result.riskScore}%`;
     riskMeterBar.style.width = `${result.riskScore}%`;
+    if (riskGaugeCircle) {
+      const circumference = 163.36;
+      riskGaugeCircle.style.strokeDashoffset = String(
+        circumference - (circumference * result.riskScore) / 100
+      );
+    }
     engineBadge.textContent = `Engine: ${engineLabel}`;
 
     calmSummaryText.textContent = result.calmSummary;
@@ -2529,6 +2546,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
 
     if (result.riskLevel !== "SAFE") {
       copyReportBtn.classList.remove("hidden");
+      if (downloadReportBtn) downloadReportBtn.classList.remove("hidden");
       lastRenderedEvidence = {
         timestamp: new Date(),
         riskLevel: result.riskLevel,
@@ -2541,6 +2559,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       };
     } else {
       copyReportBtn.classList.add("hidden");
+      if (downloadReportBtn) downloadReportBtn.classList.add("hidden");
       lastRenderedEvidence = null;
     }
 
@@ -2818,6 +2837,36 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     }
   });
 
+  if (downloadReportBtn) {
+    downloadReportBtn.addEventListener("click", () => {
+      if (!lastRenderedEvidence) return;
+      const report = buildCybercrimeReport(lastRenderedEvidence);
+      try {
+        const blob = new Blob([report], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "CalmShield_Evidence_Report.txt";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast("Evidence report downloaded!");
+      } catch (_err) {
+        showToast("Download failed. Use Copy Report instead.");
+      }
+    });
+  }
+
+  if (helplineToggleBtn && helplinePanel) {
+    helplineToggleBtn.addEventListener("click", () => {
+      const isHidden = helplinePanel.classList.contains("hidden");
+      helplinePanel.classList.toggle("hidden", !isHidden);
+      helplineToggleBtn.setAttribute("aria-expanded", String(isHidden));
+      if (helplineChevron) helplineChevron.classList.toggle("rotate-180", isHidden);
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // 16. Recent Checks History (Family Safety Log)
   // ---------------------------------------------------------------------------
@@ -2856,6 +2905,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
         timeStyle: "short",
       }),
       snippet,
+      fullText: cleaned,
       riskLevel: result.riskLevel,
       riskScore: result.riskScore,
       scamType: result.scamType,
@@ -2882,7 +2932,7 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
 
     entries.forEach((item) => {
       const li = document.createElement("li");
-      li.className = "bg-white border-2 border-slate-200 rounded-xl p-4 shadow-xs space-y-1.5";
+      li.className = "bg-white border-2 border-slate-200 rounded-xl p-4 shadow-xs space-y-2";
 
       const topRow = document.createElement("div");
       topRow.className = "flex flex-wrap items-center justify-between gap-2";
@@ -2897,12 +2947,31 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
       badge.className = `inline-flex items-center px-3 py-1 rounded-full text-sm font-extrabold border ${badgeTone}`;
       badge.textContent = `${item.riskLevel} (${item.riskScore}%)`;
 
+      const rightWrap = document.createElement("div");
+      rightWrap.className = "flex items-center gap-2";
+
       const timeEl = document.createElement("span");
       timeEl.className = "text-sm font-semibold text-slate-500";
       timeEl.textContent = item.displayTime || item.timestamp;
 
+      rightWrap.appendChild(timeEl);
+
+      if (item.fullText && !item.fullText.startsWith("[Uploaded Screenshot")) {
+        const reopenBtn = document.createElement("button");
+        reopenBtn.type = "button";
+        reopenBtn.className =
+          "px-3 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-blue-900 font-bold text-xs border border-slate-300 transition";
+        reopenBtn.textContent = "Re-check";
+        reopenBtn.addEventListener("click", () => {
+          scamInputText.value = item.fullText;
+          committedTranscript = item.fullText;
+          runFullAnalysis(item.fullText);
+        });
+        rightWrap.appendChild(reopenBtn);
+      }
+
       topRow.appendChild(badge);
-      topRow.appendChild(timeEl);
+      topRow.appendChild(rightWrap);
 
       const snippetEl = document.createElement("p");
       snippetEl.className = "text-base font-medium text-slate-800 break-words";
