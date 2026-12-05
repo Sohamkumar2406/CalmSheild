@@ -39,10 +39,12 @@
       tactic: "Fake Digital Arrest",
       weight: 48,
       patterns: [
-        /\bdigital\s*arrest\b/i,
+        /\bdigital\s*(?:a\s*)?arrest\b/i,
         /\bvirtual\s*arrest\b/i,
         /\bhouse\s*arrest\b/i,
         /\bonline\s*interrogation\b/i,
+        /डिजिटल\s*अरेस्ट/u,
+        /ऑनलाइन\s*गिरफ्तारी/u,
       ],
     },
     {
@@ -55,13 +57,13 @@
         /\bdelhi\s*police\b/i,
         /\bcyber\s*(?:cell|crime|police|branch)\b/i,
         /\bcrime\s*branch\b/i,
-        /\bcbi\b/i,
+        /\bc\s*b\s*i\b/i,
         /\bcentral\s*bureau\b/i,
-        /\bncb\b/i,
+        /\bn\s*c\s*b\b/i,
         /\bnarcotics(?:\s*control\s*bureau)?\b/i,
         /\benforcement\s*directorate\b/i,
-        /\bed\s*(?:officer|notice|summon)\b/i,
-        /\btrai\b/i,
+        /\be\s*d\s*(?:officer|notice|summon|case)\b/i,
+        /\bt\s*r\s*a\s*i\b/i,
         /\bcustoms(?:\s*(?:officer|department|authority))?\b/i,
         /\bsupreme\s*court\b/i,
         /\bhigh\s*court\b/i,
@@ -71,6 +73,18 @@
         /\bmoney\s*laundering\b/i,
         /\bhawala\b/i,
         /\bpolice\s*clearance\b/i,
+        /\bcase\s*darj\b/i,
+        /\bgiraftari\s*warrant\b/i,
+        /मुंबई\s*पुलिस/u,
+        /दिल्ली\s*पुलिस/u,
+        /क्राइम\s*ब्रांच/u,
+        /साइबर\s*(?:सेल|क्राइम|पुलिस)/u,
+        /सीबीआई/u,
+        /अरेस्ट\s*वारंट/u,
+        /गिरफ्तारी\s*वारंट/u,
+        /एफआईआर/u,
+        /मनी\s*लॉन्ड्रिंग/u,
+        /नारकोटिक्स/u,
       ],
     },
     {
@@ -80,17 +94,28 @@
       weight: 34,
       patterns: [
         /\bstay\s*on\s*(?:this\s*)?(?:whatsapp\s*)?(?:video\s*)?call\b/i,
+        /\bvideo\s*call\s*(?:pe|par)\s*raho\b/i,
+        /\b(?:call|phone)\s*(?:disconnect\s*)?mat\s*katna\b/i,
+        /\bcall\s*disconnect\s*mat\s*karna\b/i,
         /\bdo\s*not\s*(?:disconnect|cut|hang\s*up)\b/i,
         /\bdon'?t\s*(?:disconnect|cut|hang\s*up)\b/i,
         /\bkeep\s*(?:your\s*)?(?:camera|video)\s*on\b/i,
         /\bdo\s*not\s*tell\s*(?:anyone|family|anybody)(?:\s*in\s*your\s*family)?\b/i,
         /\bdon'?t\s*tell\s*(?:anyone|family|anybody)\b/i,
+        /\bkisi\s*ko\s*mat\s*batana\b/i,
+        /\b(?:ghar\s*walon|family)\s*ko\s*mat\s*batana\b/i,
+        /\b(?:kamra|darwaza)\s*band\s*(?:kar|karo|rakhna)\b/i,
         /\bdo\s*not\s*inform(?:\s*anyone)?\b/i,
         /\bkeep\s*(?:it|this)\s*(?:secret|confidential)\b/i,
         /\block\s*(?:your|the)\s*door\b/i,
         /\bstay\s*alone\b/i,
         /\bskype\b/i,
         /\bwhatsapp\s*video(?:\s*call)?\b/i,
+        /वीडियो\s*कॉल/u,
+        /(?:कॉल|फोन)\s*मत\s*काटना/u,
+        /(?:किसी|घर\s*वालों|परिवार)\s*को\s*मत\s*बताना/u,
+        /(?:कमरा|दरवाजा)\s*बंद/u,
+        /व्हाट्सएप\s*वीडियो/u,
       ],
     },
     {
@@ -99,13 +124,19 @@
       tactic: "Financial Trap",
       weight: 44,
       patterns: [
-        /\brbi\s*safe\s*account\b/i,
+        /\br\s*b\s*i\s*safe\s*account\b/i,
         /\bsafe\s*account\b/i,
+        /\bsafe\s*khata\b/i,
+        /\bsurakshit\s*khata\b/i,
         /\bverification\s*account\b/i,
         /\bgovernment\s*treasury\s*account\b/i,
         /\bclear\s*your\s*name\b/i,
         /\bsecurity\s*deposit\b/i,
         /\bbail\s*amount\b/i,
+        /आरबीआई\s*सेफ\s*अकाउंट/u,
+        /सेफ\s*अकाउंट/u,
+        /सुरक्षित\s*खाता/u,
+        /वेरिफिकेशन\s*अकाउंट/u,
       ],
     },
     {
@@ -114,8 +145,8 @@
       tactic: "Parcel / Drugs Bait",
       weight: 34,
       patterns: [
-        /\bfedex(?:\s*courier)?\b/i,
-        /\bdhl\b/i,
+        /\bfed\s*e?x(?:\s*courier)?\b/i,
+        /\bd\s*h\s*l\b/i,
         /\bblue\s*dart\b/i,
         /\bparcel\b/i,
         /\bcourier\b/i,
@@ -128,6 +159,13 @@
         /\bfake\s*passports?\b/i,
         /\bseized\s*(?:by|at)\s*customs\b/i,
         /\billegal\s*(?:items|package|parcel)\b/i,
+        /फेडएक्स/u,
+        /पार्सल/u,
+        /कूरियर/u,
+        /ड्रग्स/u,
+        /नशीला\s*पदार्थ/u,
+        /नकली\s*पासपोर्ट/u,
+        /कस्टम/u,
       ],
     },
     {
@@ -136,14 +174,19 @@
       tactic: "Fake KYC Panic",
       weight: 34,
       patterns: [
-        /\bkyc\s*(?:is\s*)?(?:blocked|expired|suspended|pending|update|invalid)\b/i,
-        /\bupdate\s*(?:your\s*)?(?:pan(?:\s*and\s*aadhaar)?\s*kyc|pan|aadhaar|aadhar|kyc)\b/i,
-        /\bre[-\s]?kyc\b/i,
+        /\bk\s*y\s*c\s*(?:is\s*)?(?:blocked|expired|suspended|pending|update|invalid)\b/i,
+        /\bupdate\s*(?:your\s*)?(?:pan(?:\s*and\s*aadhaar)?\s*kyc|pan|aadhaar|aadhar|k\s*y\s*c)\b/i,
+        /\bre[-\s]?k\s*y\s*c\b/i,
         /\baccount\s*(?:will\s*be\s*)?(?:blocked(?:\s*and\s*frozen)?|frozen|freeze|suspended|closed|deactivated)\b/i,
         /\baccount\s*freeze\b/i,
-        /\bsim\s*(?:will\s*be\s*)?(?:blocked|disconnected|deactivated)\b/i,
+        /\b(?:khata|account)\s*band(?:\s*ho\s*jayega)?\b/i,
+        /\bsim\s*(?:will\s*be\s*)?(?:blocked|disconnected|deactivated|band)\b/i,
         /\belectricity\s*(?:will\s*be\s*)?(?:disconnected|cut)\b/i,
+        /\bbijli\s*kat\b/i,
         /\bdebit\s*card\s*blocked\b/i,
+        /केवाईसी/u,
+        /(?:खाता|अकाउंट)\s*(?:बंद|ब्लॉक|फ्रीज)/u,
+        /सिम\s*(?:बंद|ब्लॉक)/u,
       ],
     },
     {
@@ -152,10 +195,11 @@
       tactic: "Data / OTP Harvesting",
       weight: 30,
       patterns: [
-        /\bshare\s*(?:the\s*|your\s*)?(?:6-digit\s*)?otp\b/i,
-        /\btell\s*(?:me\s*)?(?:the\s*)?otp\b/i,
-        /\botp\b/i,
-        /\bcvv\b/i,
+        /\bshare\s*(?:the\s*|your\s*)?(?:6-digit\s*)?o\s*t\s*p\b/i,
+        /\btell\s*(?:me\s*)?(?:the\s*)?o\s*t\s*p\b/i,
+        /\bo\s*t\s*p\s*(?:batao|bhejo|do|share)\b/i,
+        /\bo\s*t\s*p\b/i,
+        /\bc\s*v\s*v\b/i,
         /\batm\s*pin\b/i,
         /\bupi\s*pin\b/i,
         /\banydesk\b/i,
@@ -166,6 +210,9 @@
         /\bshare\s*(?:your\s*)?screen\b/i,
         /[\w.-]+\.apk\b/i,
         /\bclick\s*(?:this|the)\s*link\b/i,
+        /ओटीपी/u,
+        /स्क्रीन\s*शेयर/u,
+        /लिंक\s*पर\s*क्लिक/u,
       ],
     },
     {
@@ -176,6 +223,7 @@
       patterns: [
         /\btransfer\s*(?:rs\.?\s*[\d,]+\s*)?(?:the\s*)?money\b/i,
         /\btransfer\s*rs\.?\s*[\d,]+\b/i,
+        /\b(?:paise|rupaye|amount)\s*(?:transfer|bhejo|jama)\b/i,
         /\bsend\s*money\b/i,
         /\bpay\s*(?:the\s*)?fine\b/i,
         /\bpay\s*immediately\b/i,
@@ -183,6 +231,9 @@
         /\bupi\s*transfer\b/i,
         /\brtgs\b/i,
         /\bneft\b/i,
+        /(?:पैसे|रुपये)\s*(?:भेजो|ट्रांसफर|जमा)/u,
+        /जुर्माना/u,
+        /जमानत/u,
       ],
     },
     {
@@ -194,10 +245,16 @@
         /\bwithin\s*\d+\s*(?:hour|hours|hr|hrs|minute|minutes|min)\b/i,
         /\bimmediately\b/i,
         /\bright\s*now\b/i,
+        /\babhi\s*ke\s*abhi\b/i,
+        /\bturant\b/i,
         /\burgent(?:\s*alert)?\b/i,
         /\blast\s*warning\b/i,
         /\bfinal\s*notice\b/i,
         /\btoday\s*at\b/i,
+        /तुरंत/u,
+        /फौरन/u,
+        /अभी\s*के\s*अभी/u,
+        /अंतिम\s*चेतावनी/u,
       ],
     },
     {
@@ -209,9 +266,15 @@
         /\barrest(?:\s*you)?\b/i,
         /\barrested\b/i,
         /\bgo\s*to\s*jail\b/i,
+        /\bjail\s*bhej\b/i,
+        /\bgiraftar\b/i,
+        /\bpolice\s*aa\s*rahi\b/i,
         /\blegal\s*action\b/i,
         /\bpolice\s*will\s*(?:come|arrive|arrest)\b/i,
         /\bpermanent\s*(?:account\s*)?suspension\b/i,
+        /गिरफ्तार/u,
+        /जेल/u,
+        /कानूनी\s*कार्रवाई/u,
       ],
     },
     {
@@ -222,8 +285,12 @@
       patterns: [
         /\baadhaar(?:\s*(?:card|number))?\b/i,
         /\baadhar(?:\s*(?:card|number))?\b/i,
+        /\badhar(?:\s*(?:card|number))?\b/i,
         /\bpan\s*card\b/i,
         /\bpassport\b/i,
+        /आधार\s*(?:कार्ड|नंबर)?/u,
+        /पैन\s*कार्ड/u,
+        /पासपोर्ट/u,
       ],
     },
   ];
@@ -612,6 +679,76 @@
     }
   }
 
+  let lastLiveCheckAt = 0;
+
+  function cleanDictatedText(raw) {
+    let text = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!text) return "";
+
+    text = text
+      .replace(/\bc\s+b\s+i\b/gi, "CBI")
+      .replace(/\br\s+b\s+i\b/gi, "RBI")
+      .replace(/\bk\s+y\s+c\b/gi, "KYC")
+      .replace(/\bo\s+t\s+p\b/gi, "OTP")
+      .replace(/\bn\s+c\s+b\b/gi, "NCB")
+      .replace(/\bfed\s*e?x\b/gi, "FedEx")
+      .replace(/\bdigital\s+a\s+rest\b/gi, "digital arrest")
+      .replace(/\baadhaar\s*card\b/gi, "Aadhaar card")
+      .replace(/\baadhar\s*card\b/gi, "Aadhaar card");
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function appendSpeechWithoutOverlap(existing, nextPiece) {
+    const cleanNext = cleanDictatedText(nextPiece);
+    if (!cleanNext) return existing;
+    if (!existing) return cleanNext;
+
+    const existingWords = existing.split(/\s+/);
+    const nextWords = cleanNext.split(/\s+/);
+    const maxCheck = Math.min(4, existingWords.length, nextWords.length);
+
+    let overlapLen = 0;
+    for (let k = maxCheck; k >= 1; k--) {
+      const tail = existingWords.slice(-k).join(" ").toLowerCase();
+      const head = nextWords.slice(0, k).join(" ").toLowerCase();
+      if (tail === head) {
+        overlapLen = k;
+        break;
+      }
+    }
+
+    const dedupedNext = nextWords.slice(overlapLen).join(" ");
+    if (!dedupedNext) return existing;
+    return `${existing} ${dedupedNext}`;
+  }
+
+  function runLiveMicCheck(transcriptText, forceImmediate) {
+    const cleaned = cleanDictatedText(transcriptText);
+    if (cleaned.length < 10) return;
+
+    const now = Date.now();
+    if (!forceImmediate && now - lastLiveCheckAt < 350) {
+      return;
+    }
+    lastLiveCheckAt = now;
+
+    const liveResult = analyzeLocally(cleaned);
+    if (liveResult.riskScore >= 25) {
+      const shouldSpeakLiveAlert =
+        liveResult.riskLevel === "HIGH RISK SCAM" && !liveHighRiskAlerted;
+      if (shouldSpeakLiveAlert) {
+        liveHighRiskAlerted = true;
+      }
+      renderAnalysisResult(
+        liveResult,
+        cleaned,
+        "Instant Live Shield (Listening...)",
+        shouldSpeakLiveAlert
+      );
+    }
+  }
+
   function createAndStartSpeechRecognition(isRestart) {
     const rec = new SpeechRecognitionAPI();
     rec.lang = speechLangSelect.value || "en-IN";
@@ -634,7 +771,7 @@
 
     rec.onresult = (event) => {
       let interim = "";
-      let newlyFinalized = "";
+      let hadNewFinal = false;
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const resultItem = event.results[i];
@@ -642,41 +779,37 @@
         if (resultItem.isFinal) {
           if (i > lastFinalIndex) {
             lastFinalIndex = i;
-            newlyFinalized += transcriptPiece + " ";
+            committedTranscript = appendSpeechWithoutOverlap(
+              committedTranscript,
+              transcriptPiece
+            );
+            hadNewFinal = true;
           }
         } else {
           interim += transcriptPiece;
         }
       }
 
-      if (newlyFinalized) {
-        committedTranscript = [committedTranscript, newlyFinalized.trim()]
-          .filter(Boolean)
-          .join(" ");
-      }
+      const combined = interim.trim()
+        ? appendSpeechWithoutOverlap(committedTranscript, interim)
+        : committedTranscript;
 
-      const combined = [committedTranscript, interim.trim()]
-        .filter(Boolean)
-        .join(" ");
       scamInputText.value = combined;
-
-      // Real-time local red-flag check whenever a sentence finishes
-      if (newlyFinalized.trim().length > 0 && committedTranscript.length >= 15) {
-        const liveResult = analyzeLocally(committedTranscript);
-        if (liveResult.riskScore >= 25) {
-          const shouldSpeakLiveAlert =
-            liveResult.riskLevel === "HIGH RISK SCAM" && !liveHighRiskAlerted;
-          if (shouldSpeakLiveAlert) {
-            liveHighRiskAlerted = true;
-          }
-          renderAnalysisResult(
-            liveResult,
-            committedTranscript,
-            "Instant Live Shield (Listening...)",
-            shouldSpeakLiveAlert
-          );
-        }
+      if (typeof scamInputText.scrollHeight === "number") {
+        scamInputText.scrollTop = scamInputText.scrollHeight;
       }
+
+      const wordCount = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
+      if (wordCount > 0) {
+        showMicStatus(
+          `REC: Hearing clearly (${wordCount} ${wordCount === 1 ? "word" : "words"} captured)... Keep phone on speaker.`,
+          "error",
+          true
+        );
+      }
+
+      // Live scam check runs immediately on finalized phrases AND throttled on interim words
+      runLiveMicCheck(combined, hadNewFinal);
     };
 
     rec.onerror = (event) => {
@@ -852,6 +985,13 @@
     if (isListening || isRecordingAudioFallback) {
       stopMicListening(true, false);
     } else {
+      startMicListening();
+    }
+  });
+
+  speechLangSelect.addEventListener("change", () => {
+    if (isListening && SpeechRecognitionAPI && !isRecordingAudioFallback) {
+      stopMicListening(false, true);
       startMicListening();
     }
   });
