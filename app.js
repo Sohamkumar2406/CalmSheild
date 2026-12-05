@@ -457,6 +457,14 @@
   const SpeechRecognitionAPI =
     window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+  let fatalMicError = false;
+  let micRestartTimer = null;
+  let micRestartCount = 0;
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let recordedAudioChunks = [];
+  let isRecordingAudioFallback = false;
+
   function showMicStatus(message, tone, showRecDot) {
     micStatusBox.innerHTML = "";
     micStatusBox.classList.remove(
@@ -494,7 +502,7 @@
     micStatusBox.appendChild(msgSpan);
   }
 
-  function setMicListeningUI(listening) {
+  function setMicListeningUI(listening, customLabel) {
     isListening = listening;
     micToggleBtn.setAttribute("aria-pressed", String(listening));
 
@@ -502,52 +510,140 @@
       micToggleBtn.classList.remove("bg-blue-700", "hover:bg-blue-800");
       micToggleBtn.classList.add("bg-red-700", "hover:bg-red-800", "mic-pulse");
       micLiveIndicator.classList.remove("hidden");
-      micBtnLabel.textContent = "REC — Listening... Tap to Stop & Check";
+      micBtnLabel.textContent =
+        customLabel || "REC — Listening... Tap to Stop & Check";
+    } else {
+      micToggleBtn.classList.remove("bg-red-700", "hover:bg-red-800", "mic-pulse");
+      micToggleBtn.classList.add("bg-blue-700", "hover:bg-blue-800");
+      micLiveIndicator.classList.add("hidden");
+      micBtnLabel.textContent = customLabel || "Start Listening (Mic)";
+    }
+  }
+
+  function clearMicRestartTimer() {
+    if (micRestartTimer) {
+      clearTimeout(micRestartTimer);
+      micRestartTimer = null;
+    }
+  }
+
+  async function startAudioRecorderFallback() {
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      showMicStatus(
+        "Live microphone listening is not supported in this browser. Please use Google Chrome or Edge, or paste the message below.",
+        "warn",
+        false
+      );
+      setMicListeningUI(false);
+      return;
+    }
+
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedAudioChunks = [];
+      mediaRecorder = new MediaRecorder(mediaStream);
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedAudioChunks.push(ev.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const mimeType = (mediaRecorder && mediaRecorder.mimeType) || "audio/webm";
+        const blob = new Blob(recordedAudioChunks, { type: mimeType });
+        cleanupMediaStream();
+        isRecordingAudioFallback = false;
+        setMicListeningUI(false);
+
+        if (blob.size === 0) {
+          showMicStatus("No audio captured. Please try again or paste the text below.", "warn", false);
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          const commaIdx = dataUrl.indexOf(",");
+          const base64Audio = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : "";
+          if (base64Audio) {
+            runAudioAnalysisWithGemini(base64Audio, mimeType);
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      isRecordingAudioFallback = true;
+      mediaRecorder.start();
+      setMicListeningUI(true, "REC — Recording Audio... Tap to Stop & Check");
+      showMicStatus(
+        "REC: Recording call audio. Tap the red button when done to transcribe and check.",
+        "error",
+        true
+      );
+    } catch (err) {
+      cleanupMediaStream();
+      isRecordingAudioFallback = false;
+      setMicListeningUI(false);
+      if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+        showMicStatus(
+          "Microphone permission was blocked. Click the lock/mic icon in your browser address bar and select Allow.",
+          "error",
+          false
+        );
+      } else {
+        showMicStatus(
+          "Could not access microphone. Please check your device mic or paste the message below.",
+          "error",
+          false
+        );
+      }
+    }
+  }
+
+  function cleanupMediaStream() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+    }
+  }
+
+  function createAndStartSpeechRecognition(isRestart) {
+    const rec = new SpeechRecognitionAPI();
+    rec.lang = speechLangSelect.value || "en-IN";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    let lastFinalIndex = -1;
+
+    rec.onstart = () => {
+      micRestartCount = 0;
+      fatalMicError = false;
+      setMicListeningUI(true);
       showMicStatus(
         "REC: Microphone is LIVE. Put the phone on speaker near your device. Words appear below automatically.",
         "error",
         true
       );
-    } else {
-      micToggleBtn.classList.remove("bg-red-700", "hover:bg-red-800", "mic-pulse");
-      micToggleBtn.classList.add("bg-blue-700", "hover:bg-blue-800");
-      micLiveIndicator.classList.add("hidden");
-      micBtnLabel.textContent = "Start Listening (Mic)";
-    }
-  }
-
-  function startMicListening() {
-    if (!SpeechRecognitionAPI) {
-      showMicStatus(
-        "Live microphone listening is not supported in this browser. Please use Google Chrome, Edge, or Safari — or paste the message below.",
-        "warn",
-        false
-      );
-      return;
-    }
-
-    hideInputError();
-    stopSpeaking();
-    liveHighRiskAlerted = false;
-    committedTranscript = scamInputText.value.trim();
-
-    recognition = new SpeechRecognitionAPI();
-    recognition.lang = speechLangSelect.value || "en-IN";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    recognition.onstart = () => {
-      setMicListeningUI(true);
     };
 
-    recognition.onresult = (event) => {
+    rec.onresult = (event) => {
       let interim = "";
       let newlyFinalized = "";
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcriptPiece = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          newlyFinalized += transcriptPiece + " ";
+        const resultItem = event.results[i];
+        const transcriptPiece = resultItem[0] ? resultItem[0].transcript : "";
+        if (resultItem.isFinal) {
+          if (i > lastFinalIndex) {
+            lastFinalIndex = i;
+            newlyFinalized += transcriptPiece + " ";
+          }
         } else {
           interim += transcriptPiece;
         }
@@ -583,53 +679,150 @@
       }
     };
 
-    recognition.onerror = (event) => {
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+    rec.onerror = (event) => {
+      const errCode = event && event.error ? event.error : "unknown";
+
+      if (errCode === "no-speech") {
         showMicStatus(
-          "Microphone access was blocked. Please allow microphone permission in your browser bar, or paste the text below.",
-          "error",
-          false
-        );
-        stopMicListening(false);
-      } else if (event.error === "no-speech") {
-        showMicStatus(
-          "REC: Listening... Keep the phone on speaker near the microphone, or tap Stop when done.",
+          "REC: Listening... No voice heard yet. Keep the phone on speaker near the mic.",
           "warn",
           true
         );
-      } else if (event.error !== "aborted") {
+        return;
+      }
+
+      if (errCode === "aborted") {
+        return;
+      }
+
+      fatalMicError = true;
+
+      if (errCode === "not-allowed") {
         showMicStatus(
-          `Microphone paused (${event.error}). You can tap Start Listening again or paste text below.`,
+          "Microphone permission is blocked. Click the lock/mic icon in your browser address bar, select 'Allow Microphone', and tap Start Listening again.",
+          "error",
+          false
+        );
+        stopMicListening(false, true);
+      } else if (errCode === "audio-capture") {
+        showMicStatus(
+          "No working microphone was detected. Check your mic/headset connection and try again.",
+          "error",
+          false
+        );
+        stopMicListening(false, true);
+      } else if (errCode === "network" || errCode === "service-not-allowed") {
+        if (getStoredApiKey() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
+          stopMicListening(false, true);
+          startAudioRecorderFallback();
+          return;
+        }
+        const msg =
+          errCode === "network"
+            ? "Browser speech-to-text could not reach its speech service (privacy browsers like Brave block it). Please use Google Chrome, Edge, or Safari — or paste the text below."
+            : "Browser speech service is disabled. In Google Chrome, allow Microphone; on Mac/iPhone Safari, enable Dictation in System Settings > Keyboard.";
+        showMicStatus(msg, "warn", false);
+        stopMicListening(false, true);
+      } else {
+        showMicStatus(
+          `Microphone stopped (${errCode}). Tap Start Listening again or paste the text below.`,
           "warn",
           false
         );
-        stopMicListening(false);
+        stopMicListening(false, true);
       }
     };
 
-    recognition.onend = () => {
-      if (isListening) {
-        try {
-          recognition.start();
-        } catch (_err) {
-          setMicListeningUI(false);
-        }
+    rec.onend = () => {
+      if (!isListening || fatalMicError) {
+        return;
       }
+      if (micRestartCount >= 10) {
+        stopMicListening(Boolean(scamInputText.value.trim()), false);
+        return;
+      }
+      micRestartCount += 1;
+      clearMicRestartTimer();
+      micRestartTimer = setTimeout(() => {
+        if (isListening && !fatalMicError) {
+          try {
+            recognition = createAndStartSpeechRecognition(true);
+          } catch (_err) {
+            stopMicListening(false, true);
+            showMicStatus(
+              "Microphone paused. Tap Start Listening to continue.",
+              "warn",
+              false
+            );
+          }
+        }
+      }, 150);
     };
 
     try {
-      recognition.start();
+      rec.start();
     } catch (_err) {
-      showMicStatus(
-        "Could not start microphone. Please try again or paste the text below.",
-        "error",
-        false
-      );
-      setMicListeningUI(false);
+      if (!isRestart) {
+        showMicStatus(
+          "Could not start microphone. Please allow mic access or try Google Chrome.",
+          "error",
+          false
+        );
+        setMicListeningUI(false);
+      }
     }
+
+    return rec;
   }
 
-  function stopMicListening(shouldAnalyze) {
+  function startMicListening() {
+    hideInputError();
+    stopSpeaking();
+    clearMicRestartTimer();
+    fatalMicError = false;
+    micRestartCount = 0;
+
+    if (!SpeechRecognitionAPI) {
+      if (getStoredApiKey() && navigator.mediaDevices && typeof MediaRecorder !== "undefined") {
+        startAudioRecorderFallback();
+      } else {
+        showMicStatus(
+          "Live microphone transcription is not supported in this browser (try Google Chrome, Edge, or Safari — or paste the message below).",
+          "warn",
+          false
+        );
+      }
+      return;
+    }
+
+    liveHighRiskAlerted = false;
+    committedTranscript = scamInputText.value.trim();
+
+    micBtnLabel.textContent = "Starting Microphone...";
+    showMicStatus(
+      "Allow microphone permission if your browser asks at the top...",
+      "info",
+      false
+    );
+
+    isListening = true;
+    recognition = createAndStartSpeechRecognition(false);
+  }
+
+  function stopMicListening(shouldAnalyze, preserveStatus) {
+    clearMicRestartTimer();
+
+    if (isRecordingAudioFallback && mediaRecorder && mediaRecorder.state !== "inactive") {
+      try {
+        mediaRecorder.stop();
+      } catch (_err) {
+        cleanupMediaStream();
+        isRecordingAudioFallback = false;
+        setMicListeningUI(false);
+      }
+      return;
+    }
+
     const wasListening = isListening;
     isListening = false;
     setMicListeningUI(false);
@@ -637,6 +830,7 @@
     if (recognition) {
       try {
         recognition.onend = null;
+        recognition.onerror = null;
         recognition.stop();
       } catch (_err) {
         // ignore stop errors
@@ -645,7 +839,9 @@
     }
 
     if (wasListening) {
-      showMicStatus("Microphone stopped.", "info", false);
+      if (!preserveStatus) {
+        showMicStatus("Microphone stopped.", "info", false);
+      }
       if (shouldAnalyze && scamInputText.value.trim()) {
         runFullAnalysis(scamInputText.value.trim());
       }
@@ -653,8 +849,8 @@
   }
 
   micToggleBtn.addEventListener("click", () => {
-    if (isListening) {
-      stopMicListening(true);
+    if (isListening || isRecordingAudioFallback) {
+      stopMicListening(true, false);
     } else {
       startMicListening();
     }
@@ -1237,6 +1433,109 @@ ${hasText ? `Accompanying text:\n"""\n${text}\n"""` : "No extra typed text provi
     } else {
       analyzeBtn.classList.remove("opacity-75", "cursor-wait");
       analyzeBtnText.textContent = "Check If This Is a Scam";
+    }
+  }
+
+  async function runAudioAnalysisWithGemini(base64Audio, mimeType) {
+    const apiKey = getStoredApiKey();
+    if (!apiKey) return;
+
+    const currentId = ++activeAnalysisId;
+    setAnalyzingState(true, false);
+    showMicStatus("Transcribing recorded call audio...", "info", false);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+    const prompt = `You are CalmShield, a protective AI helping elderly Indian parents identify scams. Listen to this recorded phone call audio, transcribe what the speaker said in extractedSnippet, and return ONLY valid JSON with:
+{
+  "riskLevel": "HIGH RISK SCAM" | "SUSPICIOUS" | "SAFE",
+  "riskScore": number (0 to 100),
+  "scamType": string,
+  "tactics": string[],
+  "matchedRedFlags": string[],
+  "extractedSnippet": string (full clear transcript of the audio),
+  "calmSummary": string,
+  "hangUpScript": string,
+  "realityCheck": string,
+  "whatToDo": string[] (3 items)
+}`;
+
+    try {
+      const response = await fetch(
+        `${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: mimeType.split(";")[0] || "audio/webm",
+                      data: base64Audio,
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Gemini Audio HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawContent) {
+        throw new Error("Empty Gemini audio response");
+      }
+
+      const cleanedJson = rawContent
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+
+      const parsed = JSON.parse(cleanedJson);
+      const transcriptText = String(parsed.extractedSnippet || "").trim();
+      const normalized = normalizeGeminiResult(parsed, transcriptText);
+      if (currentId !== activeAnalysisId) return;
+
+      if (transcriptText) {
+        scamInputText.value = transcriptText;
+        committedTranscript = transcriptText;
+      }
+
+      showMicStatus("Voice recording checked.", "info", false);
+      renderAnalysisResult(
+        normalized,
+        transcriptText || "[Recorded Call Audio]",
+        "Gemini 2.5 Flash Audio + Local Shield",
+        normalized.riskLevel === "HIGH RISK SCAM"
+      );
+      saveCheckToHistory(normalized, transcriptText || "[Recorded Call Audio]");
+      scrollToResult();
+    } catch (_err) {
+      showMicStatus(
+        "Could not transcribe audio clip. Please try Google Chrome live mic or paste the message below.",
+        "warn",
+        false
+      );
+    } finally {
+      clearTimeout(timeoutId);
+      if (currentId === activeAnalysisId) {
+        setAnalyzingState(false, false);
+      }
     }
   }
 
